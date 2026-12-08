@@ -1,0 +1,51 @@
+{
+ "Records": [
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDAAPPFACT",
+    "arn": "arn:aws:iam::111122223333:user/app.facturation",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIAAPPFACTU",
+    "userName": "app.facturation"
+   },
+   "eventTime": "2026-12-01T09:30:00Z",
+   "eventSource": "s3.amazonaws.com",
+   "eventName": "GetObject",
+   "awsRegion": "eu-north-1",
+   "sourceIPAddress": "196.117.158.50",
+   "userAgent": "Boto3/1.34",
+   "requestParameters": {
+    "bucketName": "keyguard-finance-reports",
+    "key": "factures/2026-11.csv"
+   },
+   "eventID": "sample-040",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  },
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDAAPPFACT",
+    "arn": "arn:aws:iam::111122223333:user/app.facturation",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIAAPPFACTU",
+    "userName": "app.facturation"
+   },
+   "eventTime": "2026-12-01T03:12:00Z",
+   "eventSource": "s3.amazonaws.com",
+   "eventName": "ListObjects",
+   "awsRegion": "eu-north-1",
+   "sourceIPAddress": "185.220.101.45",
+   "userAgent": "Boto3/1.34",
+   "requestParameters": {
+    "bucketName": "keyguard-finance-reports"
+   },
+   "eventID": "sample-041",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  }
+ ]
+}

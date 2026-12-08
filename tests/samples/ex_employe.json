@@ -1,0 +1,25 @@
+{
+ "Records": [
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDAEX.COM",
+    "arn": "arn:aws:iam::111122223333:user/ex.compta",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIAEXCOMPTA",
+    "userName": "ex.compta"
+   },
+   "eventTime": "2026-12-01T09:00:00Z",
+   "eventSource": "s3.amazonaws.com",
+   "eventName": "ListBuckets",
+   "awsRegion": "eu-north-1",
+   "sourceIPAddress": "196.117.158.30",
+   "userAgent": "aws-cli/2.17",
+   "requestParameters": null,
+   "eventID": "sample-030",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  }
+ ]
+}

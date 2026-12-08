@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IAM KeyGuard · Console</title>
+<style>
+/* VOICE  console de sécurité d'entreprise : sobre, dense, lisible, aucune décoration gratuite
+   IDEA   un poste d'analyste SOC : barre latérale de navigation, une file « à traiter », une fiche par clé
+   PICTURE la file des clés à traiter + la répartition des risques en haut de la vue d'ensemble
+   COLOUR ardoise #0f172a (barre latérale), fond #f4f6f9, accent bleu #2563eb ; rouge/orange/ambre/vert réservés au risque
+   TYPE   pile système (Segoe UI / Inter), chiffres et identifiants en monospace ; LAYOUT barre latérale 232 px + contenu fluide */
+:root{color-scheme:light;--side:#0f172a;--side2:#1e293b;--bg:#f4f6f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--soft:#f1f5f9;
+--acc:#2563eb;--acc2:#1d4ed8;--crit:#dc2626;--high:#ea580c;--mod:#d97706;--low:#16a34a;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",Inter,system-ui,sans-serif;display:flex;min-height:100vh}
+button{font:inherit;cursor:pointer}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.side{width:232px;flex:none;background:var(--side);color:#cbd5e1;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{padding:20px 20px 18px;border-bottom:1px solid var(--side2)}
+.brand b{display:block;color:#fff;font-size:17px;letter-spacing:.01em}.brand span{font-size:12px;color:#94a3b8}
+.logo{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font-weight:800;margin-right:10px;vertical-align:middle;font-size:15px}
+.nav{padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.nav button{all:unset;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;color:#cbd5e1;cursor:pointer;font-weight:600}
+.nav button:hover{background:var(--side2);color:#fff}.nav button.on{background:var(--acc);color:#fff}
+.nav button:focus-visible{outline:2px solid #93c5fd}
+.cnt{font-size:11px;background:#334155;color:#e2e8f0;border-radius:99px;padding:1px 8px}.on .cnt{background:#1e40af}
+.cnt.red{background:var(--crit);color:#fff}
+.sfoot{margin-top:auto;padding:14px 18px;border-top:1px solid var(--side2);font-size:12px;color:#94a3b8;line-height:1.7}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+main{flex:1;display:flex;flex-direction:column}
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+.top h1{margin:0;font-size:20px}.top p{margin:0;color:var(--mut);font-size:12.5px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;font-weight:600;min-height:36px}
+.btn:hover{background:var(--soft)}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:var(--acc2)}
+.btn.danger{background:var(--crit);border-color:var(--crit);color:#fff}.btn.danger:hover{background:#b91c1c}
+.btn.sm{padding:4px 10px;min-height:30px;font-size:12.5px}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.banner{margin:16px 28px 0;padding:10px 14px;border-radius:8px;font-size:13px;border:1px solid}
+.banner.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}.banner.info{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
+.view{padding:20px 28px 40px;display:flex;flex-direction:column;gap:18px}
+.grid{display:grid;gap:18px}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.g2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{margin:0 0 12px;font-size:14.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 small{font-weight:400;color:var(--mut);font-size:12px}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.1}.kpi .l{color:var(--mut);font-size:12.5px;margin-top:4px}
+.dist{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--soft)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--mut)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11.5px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:var(--soft)}
+tr.click{cursor:pointer}tr.click:hover td{background:#f8fafc}
+.scroll{overflow-x:auto}.mono{font-family:var(--mono);font-size:12.5px}.mut{color:var(--mut)}.num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;color:#fff;white-space:nowrap}
+.b-CRITIQUE{background:var(--crit)}.b-ELEVE{background:var(--high)}.b-MODERE{background:var(--mod)}.b-FAIBLE{background:var(--low)}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.pill.cut{background:#fef2f2;border-color:#fecaca;color:#991b1b}.pill.contain{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+.pill.app{background:#eef2ff;border-color:#c7d2fe;color:#3730a3;font-weight:600}
+.mbox input{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-family:var(--mono);margin-top:6px}.pill.ok{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+.chip{display:inline-block;background:var(--soft);border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:12.5px}
+.chip b{font-weight:600;color:var(--mut);margin-left:4px}
+.sbar{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-left:8px}
+.sbar i{display:block;height:100%}
+.queue li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.queue{list-style:none;margin:0;padding:0}.queue .who{flex:1}.queue .who small{display:block;color:var(--mut)}
+.empty{color:var(--mut);padding:14px 0;text-align:center}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters input{min-width:280px}
+.filters input,.filters select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;min-height:36px;background:#fff}
+.khead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.khead h2{margin:0;font-family:var(--mono);font-size:20px}.khead .meta{color:var(--mut);margin-top:4px}
+.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 0}
+.subtabs button{all:unset;cursor:pointer;padding:9px 14px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent}
+.subtabs button.on{color:var(--acc);border-color:var(--acc)}.subtabs button:focus-visible{outline:2px solid var(--acc)}
+dl.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:7px 12px;margin:0}dl.kv dt{color:var(--mut)}dl.kv dd{margin:0}
+.hb{display:grid;grid-template-columns:120px minmax(0,1fr) 40px;gap:8px;align-items:center;margin:5px 0;font-size:12.5px}
+.hb .t{height:10px;background:var(--soft);border-radius:4px;overflow:hidden}.hb .t i{display:block;height:100%;background:var(--acc)}
+.cols{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:8px}
+.cols div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mut)}
+.cols span{display:block;width:100%;max-width:34px;background:var(--acc);border-radius:4px 4px 0 0}
+.why{margin:4px 0 0;padding-left:18px;color:#334155}.why li{margin:2px 0}
+.alert{border:1px solid var(--line);border-left:4px solid;border-radius:8px;padding:10px 12px;margin-bottom:10px}
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#modal.open{display:flex}.mbox{background:#fff;border-radius:12px;max-width:520px;width:100%;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.mbox h3{margin:0 0 8px}.mbox ul{padding-left:18px;color:#334155}.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#toast{position:fixed;right:20px;bottom:20px;background:var(--side);color:#fff;padding:12px 16px;border-radius:10px;max-width:420px;display:none;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+@media(max-width:1100px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g2,.g3{grid-template-columns:1fr}}
+@media(max-width:760px){body{flex-direction:column}.side{width:auto;height:auto;position:static}.nav{flex-direction:row;flex-wrap:wrap}.sfoot{display:none}
+ .g5{grid-template-columns:repeat(2,minmax(0,1fr))}.view,.top{padding-left:14px;padding-right:14px}.banner{margin:12px 14px 0}dl.kv{grid-template-columns:1fr}}
+</style></head><body>
+<aside class="side">
+  <div class="brand"><span class="logo">K</span><b style="display:inline">IAM KeyGuard</b><br><span>Console de détection et de réponse</span></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="sfoot" id="sfoot"></div>
+</aside>
+<main>
+  <header class="top"><div><h1 id="title">Vue d'ensemble</h1><p id="sub"></p></div><div class="tools" id="tools"></div></header>
+  <div id="banners"></div>
+  <section class="view" id="view"></section>
+</main>
+<div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
+<div id="toast" role="status"></div>
+<script>
+{
+let S = /*__STATE__*/null;
+const LIVE = /*__LIVE__*/false, TOKEN = /*__TOKEN__*/"";
+const LV = ["FAIBLE","MODERE","ELEVE","CRITIQUE"], LABEL = {FAIBLE:"Faible",MODERE:"Modéré",ELEVE:"Élevé",CRITIQUE:"Critique"};
+const COL = {FAIBLE:"var(--low)",MODERE:"var(--mod)",ELEVE:"var(--high)",CRITIQUE:"var(--crit)"};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const $ = id => document.getElementById(id);
+const badge = l => `<span class="badge b-${esc(l)}">${esc(LABEL[l]||l)}</span>`;
+const chips = a => (a && a.length) ? a.map(([k,v]) => `<span class="chip">${esc(k)}<b>${esc(v)}</b></span>`).join("") : '<span class="mut">aucun</span>';
+const t16 = s => esc((s||"").replace("T"," ").replace("Z","").slice(0,16));
+const keyOf = k => S.keys.find(x => x.key === k);
+const alertOf = id => S.alerts.find(a => a.id === id);
+const TABS = [["vue","Vue d'ensemble"],["cles","Clés d'accès"],["alertes","Alertes"],["journal","Journal des actions"]];
+let subtab = "vue";
+
+function actBtns(k, sm){
+  const c = sm ? " sm" : "";
+  if (!LIVE) return "";
+  if (k.protected) return `<span class="pill">Protégée</span>`;
+  if (k.response === "CONFIRMED") return `<span class="pill cut">Clé supprimée</span>`;
+  if (k.response === "REVOKED" || k.response === "CONTAINED")
+    return `<button class="btn${c}" data-act="restore" data-key="${esc(k.key)}">Restaurer</button><button class="btn danger${c}" data-act="confirm" data-key="${esc(k.key)}">Confirmer la compromission</button>`;
+  return k.critical_app
+    ? `<button class="btn pri${c}" data-act="contain" data-key="${esc(k.key)}">Confiner</button><button class="btn danger${c}" data-act="revoke" data-key="${esc(k.key)}">Révoquer</button>`
+    : `<button class="btn danger${c}" data-act="revoke" data-key="${esc(k.key)}">Révoquer</button>`;
+}
+const appTag = k => k.critical_app ? ` <span class="pill app" title="${esc(k.critical_app.application||"")}">Application critique</span>` : "";
+function statePill(k){
+  const cls = k.response === "CONTAINED" ? "contain" : k.quarantined || k.iam_status === "Inactive" ? "cut" : k.iam_status === "Active" ? "ok" : "";
+  return `<span class="pill ${cls}">${esc(k.state)}</span>`;
+}
+function scoreBar(k){ return `<span class="num">${esc(k.score)}</span><span class="sbar"><i style="width:${Math.min(100,k.score)}%;background:${COL[k.level]}"></i></span>`; }
+
+function chrome(route){
+  const crit = S.keys.filter(k => k.level === "CRITIQUE" && !k.quarantined).length;
+  const counts = {vue:"", cles:S.keys.length, alertes:S.alerts.length, journal:S.actions.length};
+  $("nav").innerHTML = TABS.map(([id,l]) => `<button data-tab="${id}" class="${route===id||(route==="cle"&&id==="cles")?"on":""}">${l}${
+    id==="vue" ? (crit?`<span class="cnt red">${crit}</span>`:"") : `<span class="cnt">${counts[id]}</span>`}</button>`).join("");
+  $("sfoot").innerHTML = `<div><span class="dot" style="background:${S.dry_run?"#f59e0b":"#22c55e"}"></span>${S.dry_run?"Mode simulation":"Réponse active"}</div>
+    <div><span class="dot" style="background:${S.iam_error?"#94a3b8":"#22c55e"}"></span>${S.iam_error?"IAM non lu":"IAM connecté"}</div>
+    <div>${esc(S.events_total)} événements analysés</div><div>Mis à jour ${esc(S.generated)}</div>`;
+  $("tools").innerHTML = LIVE
+    ? `<button class="btn" id="refresh">Actualiser</button><button class="btn pri" id="scan">Lancer une analyse</button>`
+    : `<span class="pill">Instantané en lecture seule</span>`;
+  let b = "";
+  if (!LIVE) b += `<div class="banner info">Instantané hors ligne : les actions sont désactivées. Pour piloter la réponse, lancez <b class="mono">python server.py</b> puis ouvrez la console.</div>`;
+  else if (S.dry_run) b += `<div class="banner warn">Mode simulation (dry_run) : les révocations sont journalisées mais rien n'est modifié dans AWS. Passez <span class="mono">dry_run: false</span> dans settings.yaml pour agir réellement.</div>`;
+  if (S.iam_error) b += `<div class="banner warn">${esc(S.iam_error)} : l'état réel des clés et les droits ne sont pas affichés.</div>`;
+  $("banners").innerHTML = b;
+}
+
+function overview(){
+  const by = l => S.keys.filter(k => k.level === l).length, n = S.keys.length || 1;
+  const cut = S.keys.filter(k => k.quarantined).length;
+  const todo = S.keys.filter(k => (k.level === "CRITIQUE" || k.level === "ELEVE") && !k.quarantined);
+  const quarantine = S.keys.filter(k => k.response === "REVOKED" || k.response === "CONTAINED");
+  const kpi = (v,l,c) => `<div class="card kpi"><div class="v" style="color:${c||"var(--ink)"}">${esc(v)}</div><div class="l">${l}</div></div>`;
+  return `
+  <div class="grid g5">${kpi(S.keys.length,"Clés surveillées")}${kpi(by("CRITIQUE"),"Clés critiques","var(--crit)")}${kpi(todo.length,"À traiter","var(--high)")}${kpi(cut,"Réponses appliquées")}${kpi(S.alerts.length,"Alertes au total")}</div>
+  <div class="card"><h2>Répartition du risque <small>${esc(S.keys.length)} clé(s) longue durée</small></h2>
+    <div class="dist">${[...LV].reverse().map(l => `<span title="${LABEL[l]}" style="width:${by(l)/n*100}%;background:${COL[l]}"></span>`).join("")}</div>
+    <div class="legend">${[...LV].reverse().map(l => `<span><span class="dot" style="background:${COL[l]}"></span>${LABEL[l]} : <b>${by(l)}</b></span>`).join("")}</div></div>
+  <div class="grid g2">
+    <div class="card"><h2>À traiter maintenant <small>critique ou élevé, accès encore ouvert</small></h2>
+      <ul class="queue">${todo.length ? todo.map(k => { const a = alertOf(k.alerts[0]); return `<li>${badge(k.level)}
+        <div class="who"><a href="#cle-${esc(k.key)}" class="mono">${esc(k.key)}</a> · <b>${esc(k.user)}</b>${appTag(k)}<small>${esc(a ? a.why[0] : "score " + k.score)}</small></div>
+        <button class="btn sm" data-go="${esc(k.key)}">Examiner</button>${actBtns(k,true)}</li>`; }).join("") : '<li class="empty">Rien à traiter : aucune clé critique ouverte.</li>'}</ul></div>
+    <div class="card"><h2>Dernières alertes <a href="#alertes" class="mut" style="font-size:12px">tout voir</a></h2>
+      <ul class="queue">${S.alerts.slice(0,6).map(a => `<li>${badge(a.level)}<div class="who"><b>${esc(a.user)}</b> <span class="mono mut">${esc(a.key)}</span><small>${esc(a.details)}</small></div><span class="mut mono">${t16(a.time)}</span></li>`).join("") || '<li class="empty">Aucune alerte.</li>'}</ul></div>
+  </div>
+  <div class="card"><h2>Réponses en cours <small>clés révoquées ou confinées, en attente de revue humaine</small></h2>
+    ${quarantine.length ? `<div class="scroll"><table><tr><th>Clé</th><th>Utilisateur</th><th>Niveau</th><th>État</th><th></th></tr>${quarantine.map(k => `<tr><td class="mono"><a href="#cle-${esc(k.key)}">${esc(k.key)}</a></td><td>${esc(k.user)}${appTag(k)}</td><td>${badge(k.level)}</td><td>${statePill(k)}</td><td class="num">${actBtns(k,true)}</td></tr>`).join("")}</table></div>` : '<div class="empty">Aucune réponse en cours.</div>'}</div>`;
+}
+
+function keysTab(){
+  return `<div class="card"><h2>Clés d'accès <div class="filters"><input id="q" placeholder="Rechercher une clé ou un utilisateur" aria-label="Rechercher"><select id="lvf" aria-label="Niveau"><option value="">Tous les niveaux</option>${[...LV].reverse().map(l=>`<option value="${l}">${LABEL[l]}</option>`).join("")}</select></div></h2>
+   <div class="scroll"><table id="ktab"><thead><tr><th>Clé</th><th>Utilisateur</th><th>Rôle / statut RH</th><th>Niveau</th><th class="num">Score</th><th>Dernière activité</th><th>État</th><th></th></tr></thead><tbody></tbody></table></div></div>
+   <div class="card"><h2>Sessions temporaires <small>console et rôles assumés : comptées pour information, non révocables</small></h2>
+   <div class="scroll"><table><tr><th>Type</th><th>Session</th><th class="num">Actions</th></tr>${S.temp.map(t=>`<tr><td>${esc(t.type)}</td><td class="mono">${esc(t.session)}</td><td class="num">${esc(t.count)}</td></tr>`).join("")||'<tr><td colspan="3" class="empty">aucune</td></tr>'}</table></div></div>`;
+}
+function fillKeys(){
+  const q = ($("q").value||"").toLowerCase(), lv = $("lvf").value;
+  const rows = S.keys.filter(k => (!lv || k.level === lv) && (!q || (k.key+" "+k.user).toLowerCase().includes(q)));
+  $("ktab").querySelector("tbody").innerHTML = rows.map(k => `<tr class="click" data-go="${esc(k.key)}"><td class="mono">${esc(k.key)}</td><td><b>${esc(k.user)}</b>${appTag(k)}</td>
+    <td>${esc(k.role||"?")} · ${esc(k.hr_status||"inconnu")}</td><td>${badge(k.level)}</td><td class="num">${scoreBar(k)}</td><td class="mono mut">${t16(k.last)}</td><td>${statePill(k)}</td><td class="num">${actBtns(k,true)}</td></tr>`).join("")
+    || '<tr><td colspan="8" class="empty">Aucune clé ne correspond.</td></tr>';
+}
+
+function hbars(list){ const m = Math.max(1, ...list.map(x=>x[1])); return list.length ? list.map(([k,v]) => `<div class="hb"><span class="mono" title="${esc(k)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><span class="t"><i style="width:${v/m*100}%"></i></span><span class="num">${esc(v)}</span></div>`).join("") : '<div class="mut">aucune</div>'; }
+function keyTab(k){
+  const tabs = [["vue","Identité et usage"],["impact","Impact"],["risque",`Risque (${k.alerts.length})`],["chrono","Chronologie"]];
+  let body = "";
+  if (subtab === "vue") {
+    const m = Math.max(1, ...k.days.map(d=>d[1]));
+    body = `<div class="grid g3">
+      <div class="card"><h2>Identité</h2><dl class="kv"><dt>Utilisateur</dt><dd><b>${esc(k.user)}</b></dd><dt>Rôle métier</dt><dd>${esc(k.role||"inconnu")}</dd>
+        <dt>Statut RH</dt><dd>${esc(k.hr_status||"inconnu")}${k.end_date?` · fin ${esc(k.end_date)}`:""}</dd><dt>État de la clé</dt><dd>${statePill(k)}</dd><dt>Protection</dt><dd>${k.protected?"identité protégée":"non"}</dd>
+        ${k.critical_app?`<dt>Application</dt><dd>${esc(k.critical_app.application||"")}</dd><dt>Réponse prévue</dt><dd>confinement ciblé (IP autorisées : ${esc((k.critical_app.allowed_ips||[]).join(", ")||"aucune")})</dd>`:""}</dl></div>
+      <div class="card"><h2>Où</h2><dl class="kv"><dt>Pays</dt><dd>${chips(k.countries)}</dd><dt>Adresses IP</dt><dd>${chips(k.ips)}</dd><dt>Régions AWS</dt><dd>${chips(k.regions)}</dd>
+        <dt>Première activité</dt><dd class="mono">${t16(k.first)}</dd><dt>Dernière activité</dt><dd class="mono">${t16(k.last)}</dd></dl></div>
+      <div class="card"><h2>Comment <small>${esc(k.count)} actions · ${esc(k.writes)} écritures · ${esc(k.errors)} refusées</small></h2>
+        <div class="mut" style="font-size:12px">Services</div>${hbars(k.services)}<div class="mut" style="font-size:12px;margin-top:8px">Actions</div>${hbars(k.actions.slice(0,6))}</div>
+    </div>
+    <div class="card"><h2>Activité par jour <small>14 derniers jours actifs</small></h2><div class="cols">${k.days.map(([d,n]) => `<div><b style="color:var(--ink)">${esc(n)}</b><span style="height:${n/m*90}px"></span>${esc(d.slice(5))}</div>`).join("") || '<div class="empty">aucune activité</div>'}</div></div>`;
+  } else if (subtab === "impact") {
+    const r = k.rights;
+    body = `<div class="grid g2"><div class="card"><h2>Ressources touchées</h2><dl class="kv">
+      <dt>Compartiments S3</dt><dd>${chips(k.buckets)}</dd><dt>Instances lancées</dt><dd>${chips(k.instances)}</dd>
+      <dt>Clés créées</dt><dd>${k.keys_created.length ? k.keys_created.map(c=>`<span class="chip mono">${esc(c.key)} → ${esc(c.for)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd>
+      <dt>Utilisateurs créés</dt><dd>${k.users_created.length ? k.users_created.map(u=>`<span class="chip">${esc(u)}</span>`).join("") : '<span class="mut">aucun</span>'}</dd>
+      <dt>Politiques modifiées</dt><dd>${k.policies_changed.length ? k.policies_changed.map(u=>`<span class="chip">${esc(u)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd></dl></div>
+      ${k.critical_app?`<div class="card"><h2>Plan de continuité <small>application critique</small></h2><dl class="kv"><dt>Application</dt><dd>${esc(k.critical_app.application||"")}</dd><dt>IP autorisées</dt><dd class="mono">${esc((k.critical_app.allowed_ips||[]).join(", "))}</dd><dt>Runbook de rotation</dt><dd>${esc(k.critical_app.runbook||"non renseigné")}</dd></dl></div>`:""}
+      <div class="card"><h2>Droits de la clé <small>ce qu'elle pourrait toucher</small></h2>${r.attached === null ? `<div class="mut">${esc(r.error||"non lu")}</div>` :
+        `<dl class="kv"><dt>Politiques attachées</dt><dd>${r.attached.length ? r.attached.map(p=>`<span class="chip">${esc(p)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd>
+        <dt>Politiques inline</dt><dd>${r.inline.length ? r.inline.map(p=>`<span class="chip">${esc(p)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd></dl>
+        ${(r.attached.some(p=>/Administrator|FullAccess/i.test(p))) ? '<div class="banner warn" style="margin:12px 0 0">Droits très larges : une fuite de cette clé exposerait tout le compte.</div>' : ""}`}</div></div>`;
+  } else if (subtab === "risque") {
+    body = `<div class="card"><h2>Alertes de cette clé</h2>${k.alerts.map(alertOf).filter(Boolean).map(a => `<div class="alert" style="border-left-color:${COL[a.level]}">
+      <div>${badge(a.level)} <b>#${esc(a.id)}</b> <span class="mono mut">${t16(a.time)}</span> · ${esc(a.details)}</div>
+      <ul class="why">${a.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>${a.mitre?`<div class="mut" style="font-size:12.5px;margin-top:4px">MITRE ATT&amp;CK : ${esc(a.mitre)}</div>`:""}</div>`).join("") || '<div class="empty">Aucune alerte pour cette clé.</div>'}</div>
+      <div class="card"><h2>Réponses appliquées</h2>${S.actions.filter(x=>x.user===k.user).map(x=>`<div class="queue"><li><span class="pill">${esc(x.action)}</span><div class="who">${esc(x.status)}<small>${t16(x.at)}</small></div></li></div>`).join("") || '<div class="empty">Aucune action.</div>'}</div>`;
+  } else {
+    body = `<div class="card"><h2>Chronologie <small>40 dernières actions</small></h2><div class="scroll"><table><tr><th>Heure (UTC)</th><th>Action</th><th>Service</th><th>IP</th><th>Région</th><th>Erreur</th></tr>
+      ${k.timeline.map(e=>`<tr><td class="mono">${t16(e.t)}</td><td><b>${esc(e.a)}</b></td><td>${esc(e.s)}</td><td class="mono">${esc(e.ip)}</td><td>${esc(e.r)}</td><td>${e.e?`<span class="pill cut">${esc(e.e)}</span>`:""}</td></tr>`).join("")}</table></div></div>`;
+  }
+  return `<div class="card"><div class="khead"><div><a href="#cles" class="mut">← Toutes les clés</a><h2 style="margin-top:6px">${esc(k.key)}</h2>
+      <div class="meta">${esc(k.user)} · ${esc(k.role||"?")} · ${esc(k.hr_status||"inconnu")}${appTag(k)}</div></div>
+      <div class="tools">${badge(k.level)}<span class="pill">score ${esc(k.score)}</span>${statePill(k)}${actBtns(k,false)}</div></div>
+    <div class="subtabs">${tabs.map(([id,l])=>`<button data-sub="${id}" class="${subtab===id?"on":""}">${l}</button>`).join("")}</div></div>${body}`;
+}
+
+function alertsTab(){
+  return `<div class="card"><h2>Alertes <div class="filters"><select id="alf" aria-label="Niveau"><option value="">Tous les niveaux</option>${[...LV].reverse().map(l=>`<option value="${l}">${LABEL[l]}</option>`).join("")}</select></div></h2>
+  <div class="scroll"><table id="atab"><thead><tr><th>#</th><th>Heure (UTC)</th><th>Utilisateur / clé</th><th>Niveau</th><th>Pourquoi ce niveau</th><th>MITRE ATT&amp;CK</th><th>Détails</th></tr></thead><tbody></tbody></table></div></div>`;
+}
+function fillAlerts(){
+  const lv = $("alf").value;
+  $("atab").querySelector("tbody").innerHTML = S.alerts.filter(a => !lv || a.level === lv).map(a => `<tr class="click" data-go="${esc(a.key)}"><td>${esc(a.id)}</td><td class="mono">${t16(a.time)}</td>
+    <td><b>${esc(a.user)}</b><br><span class="mono mut">${esc(a.key)}</span></td><td>${badge(a.level)}<br><span class="mut">score ${esc(a.score)}</span></td>
+    <td><ul class="why" style="margin:0">${a.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></td><td>${esc(a.mitre)}</td><td>${esc(a.details)}</td></tr>`).join("")
+    || '<tr><td colspan="7" class="empty">Aucune alerte.</td></tr>';
+}
+function journalTab(){
+  const det = d => { try { const o = JSON.parse(d||"{}"); if (o.deleted) return "supprimées : " + (o.deleted.map(esc).join(", ") || "aucune");
+    return o.users ? Object.entries(o.users).map(([u,ks])=>`${esc(u)} : ${ks.filter(x=>x.status==="Active").map(x=>esc(x.id)).join(", ")||"aucune clé active"}`).join("<br>") : esc(o.reason||""); } catch(e){ return esc(d); } };
+  return `<div class="card"><h2>Journal des actions <small>trace d'audit de chaque réponse, automatique ou manuelle</small></h2><div class="scroll"><table><tr><th>#</th><th>Date (UTC)</th><th>Utilisateur</th><th>Action</th><th>Statut</th><th>Alerte</th><th>Clés concernées</th></tr>
+  ${S.actions.map(x=>`<tr><td>${esc(x.id)}</td><td class="mono">${t16(x.at)}</td><td><b>${esc(x.user)}</b></td><td><span class="pill ${x.action==="REVOKED"||x.action==="CONFIRMED"?"cut":x.action==="CONTAINED"?"contain":x.action==="RESTORED"?"ok":""}">${esc(x.action)}</span></td><td>${esc(x.status)}</td><td>${x.alert?"#"+esc(x.alert):"manuelle"}</td><td class="mono">${det(x.details)}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">Aucune action.</td></tr>'}</table></div></div>`;
+}
+
+function route(){ const h = location.hash.slice(1); if (h.startsWith("cle-")) return ["cle", h.slice(4)]; return [TABS.some(t=>t[0]===h) ? h : "vue", null]; }
+function render(){
+  const [r, k] = route(), key = k && keyOf(k);
+  chrome(r);
+  const titles = {vue:["Vue d'ensemble","Synthèse du risque et file des clés à traiter"],cles:["Clés d'accès","Une ligne par clé longue durée observée dans CloudTrail"],alertes:["Alertes","Toutes les alertes MODERE et plus, avec la raison du niveau"],journal:["Journal des actions","Révocations, restaurations et décisions du disjoncteur"]};
+  if (r === "cle") { $("title").textContent = "Fiche de la clé"; $("sub").textContent = key ? `${key.user} · ${key.count} actions observées` : "Clé introuvable"; $("view").innerHTML = key ? keyTab(key) : '<div class="card empty">Clé introuvable.</div>'; return; }
+  $("title").textContent = titles[r][0]; $("sub").textContent = titles[r][1];
+  $("view").innerHTML = r === "vue" ? overview() : r === "cles" ? keysTab() : r === "alertes" ? alertsTab() : journalTab();
+  if (r === "cles") { fillKeys(); $("q").oninput = fillKeys; $("lvf").onchange = fillKeys; }
+  if (r === "alertes") { fillAlerts(); $("alf").onchange = fillAlerts; }
+}
+
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(()=>t.style.display="none", 5000); }
+function modal(html, onOk, okLabel, danger){
+  $("mbox").innerHTML = html + `<div class="mact"><button class="btn" id="mno">Annuler</button><button class="btn ${danger?"danger":"pri"}" id="mok">${okLabel}</button></div>`;
+  $("modal").classList.add("open"); $("mno").focus();
+  $("mno").onclick = () => $("modal").classList.remove("open");
+  $("mok").onclick = async () => { $("mok").disabled = true; await onOk(); $("modal").classList.remove("open"); };
+}
+async function api(path, body){
+  const r = await fetch(path, {method: body ? "POST" : "GET", headers: {"Content-Type":"application/json","X-KeyGuard-Token":TOKEN}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({ok:false, message:"réponse illisible"}));
+  if (!r.ok && j.ok === undefined) j.ok = false;
+  return j;
+}
+async function reload(){ const j = await api("/api/state"); if (j.keys) { S = j; render(); } }
+
+document.addEventListener("click", e => {
+  const go = e.target.closest("[data-go]"), act = e.target.closest("[data-act]"), tab = e.target.closest("[data-tab]"), sub = e.target.closest("[data-sub]");
+  if (act) { e.stopPropagation(); const k = keyOf(act.dataset.key); if (!k) return;
+    const sim = S.dry_run ? '<p class="mut">Mode simulation : rien ne sera modifié dans AWS.</p>' : "";
+    if (act.dataset.act === "revoke") modal(`<h3>Révoquer la clé ${esc(k.key)} ?</h3><p>Utilisateur <b>${esc(k.user)}</b>, niveau ${badge(k.level)}.</p><ul><li>toutes ses clés actives passent en <b>Inactive</b> (y compris une éventuelle clé de persistance)</li><li>la politique <b>Quarantine-DenyAll</b> est attachée à l'utilisateur</li><li>réversible : bouton Restaurer</li></ul>${k.critical_app?'<div class="banner warn" style="margin:0">Application critique : la révocation coupera le service. Le confinement est recommandé.</div>':""}${sim}`,
+      async () => { const j = await api("/api/revoke", {key:k.key}); toast(j.message || (j.ok?"Révocation effectuée":"Échec")); await reload(); }, "Révoquer", true);
+    else if (act.dataset.act === "contain") modal(`<h3>Confiner la clé ${esc(k.key)} ?</h3><p>${esc(k.critical_app ? k.critical_app.application : k.user)}</p><ul><li>la clé <b>reste active</b> : l'application continue depuis ses serveurs</li><li>actions dangereuses interdites (IAM, création de clés, suppression de données, arrêt des journaux…)</li><li>toute requête hors des IP autorisées est refusée</li><li>réversible : bouton Restaurer</li></ul>${sim}`,
+      async () => { const j = await api("/api/contain", {key:k.key}); toast(j.message || (j.ok?"Confinement appliqué":"Échec")); await reload(); }, "Confiner", false);
+    else if (act.dataset.act === "confirm") modal(`<h3>Confirmer la compromission de ${esc(k.user)} ?</h3><div class="banner warn" style="margin:0 0 8px">Action <b>irréversible</b> : les clés de l'utilisateur sont <b>supprimées définitivement</b>, y compris celle créée par l'attaquant.</div><ul><li>la quarantaine reste en place jusqu'à l'émission d'une nouvelle clé par un administrateur</li>${k.critical_app?`<li>application critique : appliquer le runbook de rotation (${esc(k.critical_app.runbook||"")})</li>`:""}</ul><label>Pour confirmer, retapez l'identifiant de la clé <b class="mono">${esc(k.key)}</b> :<input id="cfm" autocomplete="off"></label>${sim}`,
+      async () => { const j = await api("/api/confirm", {key:k.key, confirm:($("cfm").value||"").trim()}); toast(j.message || (j.ok?"Compromission confirmée":"Échec")); await reload(); }, "Supprimer définitivement", true);
+    else modal(`<h3>Restaurer ${esc(k.user)} ?</h3><p>À utiliser après revue, si l'alerte était un faux positif.</p><ul>${k.response==="CONTAINED"?"<li>la politique de confinement est retirée : l'application retrouve tous ses droits</li>":"<li>la politique Quarantine-DenyAll est retirée</li><li>les clés actives avant la révocation sont réactivées</li><li>une clé créée pendant l'attaque reste inactive</li>"}</ul>`,
+      async () => { const j = await api("/api/restore", {user:k.user}); toast(j.message || (j.ok?"Restauration effectuée":"Échec")); await reload(); }, "Restaurer", false);
+    return; }
+  if (sub) { subtab = sub.dataset.sub; render(); return; }
+  if (tab) { location.hash = tab.dataset.tab; return; }
+  if (go) { subtab = "vue"; location.hash = "cle-" + go.dataset.go; return; }
+  if (e.target.id === "refresh") { reload().then(() => toast("Données actualisées")); return; }
+  if (e.target.id === "scan") { e.target.disabled = true; e.target.textContent = "Analyse en cours…";
+    api("/api/scan", {}).then(async j => { toast(j.message || "Analyse terminée"); await reload(); }); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("open"); });
+addEventListener("hashchange", render);
+render();
+if (LIVE) reload();
+}
+</script></body></html>

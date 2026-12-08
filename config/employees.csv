@@ -1,0 +1,6 @@
+iam_user,role,status,end_date
+sara.ops,OPS,ACTIVE,
+karim.dev,DEV,NOTICE,2026-12-31
+ex.compta,FIN,TERMINATED,2026-09-30
+nadia.ops,OPS,ACTIVE,
+app.facturation,APP,ACTIVE,

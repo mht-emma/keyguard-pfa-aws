@@ -1,0 +1,36 @@
+# Identités et clés que la réponse automatique ne touche JAMAIS.
+protected_users:
+  - keyguard-admin
+  - keyguard-reader      # le moteur ne doit pas se couper lui-même
+  - keyguard-responder
+protected_keys: []       # ex. - AKIA...  (clé d'urgence)
+
+# Applications critiques : leur clé n'est JAMAIS révoquée automatiquement (cela couperait le service).
+# Mode "contain" = confinement ciblé : la clé reste active, mais
+#   1. les actions dangereuses (deny_actions ci-dessous) sont interdites
+#   2. toute requête venant d'une IP hors allowed_ips est refusée
+# L'application continue de fonctionner depuis ses serveurs ; l'attaquant est bloqué.
+# L'analyste décide ensuite depuis la console : rotation (runbook), révocation complète ou restauration.
+critical_apps:
+  app.facturation:
+    application: "Service de facturation (export S3 des factures)"
+    mode: contain
+    allowed_ips: ["196.117.158.50/32"]     # IP publique du serveur de l'application (à adapter)
+    runbook: "Rotation : créer une nouvelle clé, la déposer dans le coffre de l'application, redémarrer, puis désactiver l'ancienne."
+
+# Actions interdites pendant un confinement (persistance, élévation de privilèges, destruction, évasion)
+containment:
+  deny_actions: ["iam:*", "sts:GetSessionToken", "sts:AssumeRole", "ec2:RunInstances",
+                 "s3:DeleteObject", "s3:DeleteBucket", "s3:PutBucketPolicy", "s3:PutBucketAcl",
+                 "cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:PutEventSelectors"]
+
+# Politique de réponse par niveau
+response:
+  CRITIQUE: revoke       # "revoke" = réponse automatique : révocation (humain) ou confinement (application critique)
+  ELEVE: alert
+  MODERE: log
+  FAIBLE: log
+
+circuit_breaker:
+  max_revocations: 3     # révocations + confinements dans la fenêtre
+  window_minutes: 10

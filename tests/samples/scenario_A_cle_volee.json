@@ -1,0 +1,48 @@
+{
+ "Records": [
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDASARA.O",
+    "arn": "arn:aws:iam::111122223333:user/sara.ops",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIASARAOPSX",
+    "userName": "sara.ops"
+   },
+   "eventTime": "2026-12-01T02:15:10Z",
+   "eventSource": "ec2.amazonaws.com",
+   "eventName": "DescribeInstances",
+   "awsRegion": "eu-north-1",
+   "sourceIPAddress": "185.220.101.45",
+   "userAgent": "aws-cli/2.17",
+   "requestParameters": null,
+   "eventID": "sample-001",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  },
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDASARA.O",
+    "arn": "arn:aws:iam::111122223333:user/sara.ops",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIASARAOPSX",
+    "userName": "sara.ops"
+   },
+   "eventTime": "2026-12-01T02:17:33Z",
+   "eventSource": "iam.amazonaws.com",
+   "eventName": "CreateAccessKey",
+   "awsRegion": "us-east-1",
+   "sourceIPAddress": "185.220.101.45",
+   "userAgent": "aws-cli/2.17",
+   "requestParameters": {
+    "userName": "sara.ops"
+   },
+   "eventID": "sample-002",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  }
+ ]
+}

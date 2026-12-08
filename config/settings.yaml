@@ -1,0 +1,26 @@
+# Paramètres généraux (aucun secret ici : les clés sont dans ~/.aws/credentials)
+aws:
+  region: eu-north-1              # région du projet (imposée par le compte)
+  iam_events_region: us-east-1    # IAM est global : ses événements ne se lisent qu'ici (LookupEvents)
+  reader_profile: keyguard-reader
+  responder_profile: keyguard-responder
+  sqs_queue_url: "https://sqs.eu-north-1.amazonaws.com/VOTRE_ID_COMPTE/keyguard-events-queue"
+  s3_bucket: "NOM_DU_BUCKET_CREE_PAR_CLOUDTRAIL"
+  s3_regions: [eu-north-1, us-east-1]   # dossiers du trail multi-région à lire (us-east-1 = IAM, STS, connexions console)
+  account_id: "VOTRE_ID_COMPTE"
+
+collector:
+  sqs_every_s: 5          # chemin rapide
+  lookup_every_s: 60      # événements IAM (us-east-1)
+  lookup_overlap_min: 15  # on relit 15 min en arrière : les doublons sont filtrés par eventID
+  s3_every_s: 600         # rattrapage / historique
+
+response:
+  dry_run: true           # true = le responder affiche ce qu'il ferait sans rien toucher. Passer à false pour les vrais tests.
+
+paths:
+  db: data/keyguard.db
+  report: reports/rapport.html
+  tor_nodes: data/tor_nodes.txt
+  geo_city: data/GeoLite2-City.mmdb
+  geo_asn: data/GeoLite2-ASN.mmdb

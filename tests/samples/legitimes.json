@@ -1,0 +1,93 @@
+{
+ "Records": [
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDASARA.O",
+    "arn": "arn:aws:iam::111122223333:user/nadia.ops",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIANADIAOPS",
+    "userName": "nadia.ops"
+   },
+   "eventTime": "2026-12-01T10:00:00Z",
+   "eventSource": "ec2.amazonaws.com",
+   "eventName": "DescribeInstances",
+   "awsRegion": "eu-north-1",
+   "sourceIPAddress": "196.117.158.21",
+   "userAgent": "aws-cli/2.17",
+   "requestParameters": null,
+   "eventID": "sample-020",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  },
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDAKARIM.",
+    "arn": "arn:aws:iam::111122223333:user/karim.dev",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIAKARIMDEV",
+    "userName": "karim.dev"
+   },
+   "eventTime": "2026-12-01T10:05:00Z",
+   "eventSource": "s3.amazonaws.com",
+   "eventName": "GetObject",
+   "awsRegion": "eu-north-1",
+   "sourceIPAddress": "196.117.158.20",
+   "userAgent": "aws-cli/2.17",
+   "requestParameters": {
+    "bucketName": "keyguard-dev-code",
+    "key": "app.py"
+   },
+   "eventID": "sample-021",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  },
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDASARA.O",
+    "arn": "arn:aws:iam::111122223333:user/nadia.ops",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIANADIAOPS",
+    "userName": "nadia.ops"
+   },
+   "eventTime": "2026-12-01T11:00:00Z",
+   "eventSource": "ec2.amazonaws.com",
+   "eventName": "DescribeInstances",
+   "awsRegion": "eu-north-1",
+   "sourceIPAddress": "90.60.10.10",
+   "userAgent": "aws-cli/2.17",
+   "requestParameters": null,
+   "eventID": "sample-022",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  },
+  {
+   "eventVersion": "1.11",
+   "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDAKEYGUA",
+    "arn": "arn:aws:iam::111122223333:user/keyguard-admin",
+    "accountId": "111122223333",
+    "accessKeyId": "AKIAKEYGUARD",
+    "userName": "keyguard-admin"
+   },
+   "eventTime": "2026-12-01T11:30:00Z",
+   "eventSource": "iam.amazonaws.com",
+   "eventName": "CreateUser",
+   "awsRegion": "us-east-1",
+   "sourceIPAddress": "196.117.158.21",
+   "userAgent": "aws-cli/2.17",
+   "requestParameters": {
+    "userName": "new.intern"
+   },
+   "eventID": "sample-023",
+   "eventType": "AwsApiCall",
+   "recipientAccountId": "111122223333"
+  }
+ ]
+}

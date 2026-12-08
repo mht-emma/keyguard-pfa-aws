@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+data/*.db
+data/*.mmdb
+data/tor_nodes.txt
+reports/
+.env
+*.csv.local
+*accessKeys*.csv
+*credentials*
+tests/samples/reel_*.json

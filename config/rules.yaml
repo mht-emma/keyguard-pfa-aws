@@ -1,0 +1,35 @@
+# Couche 1 : règles critiques. Un seul signal suffit -> CRITIQUE.
+critical:
+  R01_TOR:          {flag: is_tor,            mitre: "T1090.003 Multi-hop Proxy"}
+  R02_EX_EMPLOYE:   {flag: departed,          mitre: "T1078.004 Valid Accounts: Cloud Accounts"}
+  R03_LOGS_COUPES:  {flag: cloudtrail_tamper, mitre: "T1562.008 Disable or Modify Cloud Logs"}
+
+# Couche 2 : combinaisons. Tous les signaux de la liste -> niveau indiqué.
+combos:
+  C1_PAYS_SENSIBLE: {si: [unusual_country, sensitive_action], niveau: CRITIQUE, mitre: "T1098.001 Additional Cloud Credentials"}
+  C2_RH_HORS_ROLE:  {si: [hr_risky, out_of_role],            niveau: CRITIQUE, mitre: "T1530 Data from Cloud Storage"}
+
+# Couche 3 : score cumulé PAR CLÉ. Chaque événement apporte des points (poids x multiplicateur RH),
+# qui décroissent avec le temps. Le score = somme des points décrus, plafonnée à 100.
+weights:
+  is_hosting: 15
+  unusual_country: 20
+  unusual_time: 10
+  out_of_role: 15
+  sensitive_action: 15
+  bulk_read: 20
+hr_multiplier: {NOTICE: 1.5, LEAVE: 2.0}
+half_life_hours: 6
+levels:            # bornes basses
+  FAIBLE: 0
+  MODERE: 31
+  ELEVE: 71
+
+# Actions considérées sensibles (persistance, élévation de privilèges, exposition)
+sensitive_actions: [CreateAccessKey, CreateUser, CreateLoginProfile, UpdateLoginProfile,
+                    AttachUserPolicy, PutUserPolicy, AttachRolePolicy, PutRolePolicy,
+                    UpdateAssumeRolePolicy, PutBucketPolicy, DeleteBucketPolicy, PutBucketAcl]
+cloudtrail_tamper_actions: [StopLogging, DeleteTrail, PutEventSelectors]
+read_actions: [GetObject]
+# ASN d'hébergeurs (un humain se connecte rarement depuis un datacenter)
+hosting_asn_keywords: [amazon, google, microsoft, ovh, digitalocean, hetzner, linode, akamai, choopa, vultr, scaleway, contabo]

@@ -1,0 +1,27 @@
+# Ce que chaque rôle métier est censé faire. Tout ce qui sort de ce cadre = "hors rôle".
+# services : préfixe de eventSource (ex. "s3" pour s3.amazonaws.com)
+# buckets  : motifs autorisés (fnmatch), vérifiés quand l'événement cible un bucket
+# instance_types : types EC2 autorisés pour RunInstances
+roles:
+  OPS:
+    services: [ec2, s3, cloudwatch, sts]
+    buckets: ["keyguard-ops-*"]
+    instance_types: [t3.micro, t3.small]
+  DEV:
+    services: [s3, lambda, ec2, sts]
+    buckets: ["keyguard-dev-*"]
+    instance_types: [t3.micro]
+  APP:                      # compte technique d'une application (clé déclarée dans critical_apps)
+    services: [s3]
+    buckets: ["keyguard-finance-*"]
+    instance_types: []
+  FIN:
+    services: [s3, sts]
+    buckets: ["keyguard-finance-*"]
+    instance_types: []
+
+# Profil "normal" commun à tous (pays et horaires en heure du Maroc, UTC+1 en hiver géré simplement en UTC)
+normal:
+  countries: [MA]
+  hours_utc: [7, 19]        # en dehors de [7h, 19h[ UTC = horaire inhabituel
+  max_reads_per_hour: 50    # au-delà = lecture massive
