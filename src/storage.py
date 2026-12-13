@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS actions (        -- journal d'audit de la réponse
     details     TEXT,                      -- JSON : clés désactivées, etc.
     done_at     TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
+CREATE TABLE IF NOT EXISTS signal_hits (     -- anti-bruit : quand un signal a rapporté des points pour une clé
+    access_key  TEXT,
+    signal      TEXT,
+    event_time  TEXT
+);
 CREATE TABLE IF NOT EXISTS s3_files (key TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, value TEXT);
 """
@@ -61,6 +66,11 @@ def db():
 def init_db():
     with db() as c:
         c.executescript(SCHEMA)
+        # Bases créées avant l'anti-bruit : on ajoute les colonnes manquantes sans rien perdre
+        cols = {r[1] for r in c.execute("PRAGMA table_info(alerts)")}
+        for name, ddl in (("signature", "TEXT"), ("occurrences", "INTEGER DEFAULT 1"), ("last_seen", "TEXT")):
+            if name not in cols:
+                c.execute(f"ALTER TABLE alerts ADD COLUMN {name} {ddl}")
 
 
 # ---------- événements bruts ----------
@@ -96,6 +106,21 @@ def add_points(access_key, event_time, points):
         c.execute("INSERT INTO score_points VALUES (?,?,?)", (access_key, event_time, points))
 
 
+def recent_signals(access_key, event_time, minutes):
+    """Signaux qui ont déjà rapporté des points à cette clé dans les `minutes` précédant event_time."""
+    with db() as c:
+        rows = c.execute(
+            "SELECT DISTINCT signal FROM signal_hits WHERE access_key = ? "
+            "AND event_time > strftime('%Y-%m-%dT%H:%M:%SZ', ?, ?) AND event_time <= ?",
+            (access_key, event_time, f"-{int(minutes)} minutes", event_time)).fetchall()
+    return {r[0] for r in rows}
+
+
+def add_signal_hits(access_key, signals, event_time):
+    with db() as c:
+        c.executemany("INSERT INTO signal_hits VALUES (?,?,?)", [(access_key, s, event_time) for s in signals])
+
+
 def points_of_key(access_key):
     with db() as c:
         return c.execute(
@@ -123,12 +148,33 @@ def reads_last_hour(access_key, event_time, read_actions):
 def save_alert(v):
     with db() as c:
         cur = c.execute(
-            "INSERT INTO alerts(event_id, event_time, username, access_key, level, score, why, mitre, details)"
-            " VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO alerts(event_id, event_time, username, access_key, level, score, why, mitre, details,"
+            " signature, occurrences, last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)",
             (v["event_id"], v["event_time"], v["username"], v["access_key"], v["level"],
-             v["score"], json.dumps(v["why"], ensure_ascii=False), ", ".join(v["mitre"]), v["details"]),
+             v["score"], json.dumps(v["why"], ensure_ascii=False), ", ".join(v["mitre"]), v["details"],
+             v.get("signature"), v["event_time"]),
         )
         return cur.lastrowid
+
+
+def find_alert_group(access_key, signature, event_time, minutes):
+    """Alerte identique (même clé, même signature) vue dans les `minutes` précédant event_time, sinon None."""
+    if not access_key or not signature:
+        return None
+    with db() as c:
+        row = c.execute(
+            "SELECT alert_id FROM alerts WHERE access_key = ? AND signature = ? "
+            "AND COALESCE(last_seen, event_time) > strftime('%Y-%m-%dT%H:%M:%SZ', ?, ?) "
+            "ORDER BY alert_id DESC LIMIT 1",
+            (access_key, signature, event_time, f"-{int(minutes)} minutes")).fetchone()
+    return row[0] if row else None
+
+
+def bump_alert(alert_id, event_time, score):
+    """Ajoute une occurrence à une alerte regroupée (et garde le score le plus récent)."""
+    with db() as c:
+        c.execute("UPDATE alerts SET occurrences = COALESCE(occurrences, 1) + 1, last_seen = ?, score = ? "
+                  "WHERE alert_id = ?", (event_time, score, alert_id))
 
 
 def log_action(alert_id, username, action, status, details=None):

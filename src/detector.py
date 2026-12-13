@@ -54,19 +54,33 @@ def evaluate(ev):
             why.append(f"{cid} (combinaison : {' + '.join(c['si'])})")
             mitre.append(c["mitre"])
 
-    # Couche 3 : points de cet événement, ajoutés à l'historique de la clé
+    # Couche 3 : points de cet événement, ajoutés à l'historique de la clé.
+    # Anti-bruit : un signal déjà compté pour cette clé dans la fenêtre ne rapporte plus rien
+    # (500 appels nocturnes = une fois +10, pas +5000).
     signals = {f: w for f, w in RULES["weights"].items() if ev.get(f)}
     mult = RULES["hr_multiplier"].get(ev.get("hr_status"), 1.0)
-    points = sum(signals.values()) * mult
-    if points and ev.get("access_key"):
-        storage.add_points(ev["access_key"], ev["event_time"], points)
-    score = cumulative_score(ev.get("access_key"), ev["event_time"])
+    key = ev.get("access_key")
+    already = storage.recent_signals(key, ev["event_time"], RULES.get("signal_dedup_minutes", 60)) if key else set()
+    fresh = {k: w for k, w in signals.items() if k not in already}
+    points = sum(fresh.values()) * mult
+    if key and fresh:
+        storage.add_signal_hits(key, fresh, ev["event_time"])
+        storage.add_points(key, ev["event_time"], points)
+    score = cumulative_score(key, ev["event_time"])
     level = max(level, LEVELS.index(level_from_score(score)))
     if signals:
-        why.append("signaux : " + ", ".join(f"{k}(+{v})" for k, v in signals.items())
-                   + (f" x{mult} (statut RH)" if mult != 1.0 else ""))
+        why.append("signaux : " + ", ".join(f"{k}(+{v})" if k in fresh else f"{k}(déjà compté)" for k, v in signals.items())
+                   + (f" x{mult} (statut RH)" if mult != 1.0 and fresh else ""))
+    if ev.get("off_profile"):
+        mitre.append("T1078.004 Valid Accounts: Cloud Accounts")
+
+    # Signature pour regrouper les alertes identiques : même action, même niveau, mêmes règles et signaux.
+    # Une action différente (ex. RunInstances après GetObject) reste une alerte à part.
+    reasons = sorted(w.split(" ")[0] for w in why if not w.startswith("signaux"))
+    signature = "|".join([f"{ev['service']}:{ev['action']}", LEVELS[level], *reasons, *sorted(signals)])
 
     return {
+        "signature": signature,
         "event_id": ev["event_id"],
         "event_time": ev["event_time"],
         "username": ev["username"],

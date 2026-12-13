@@ -18,6 +18,7 @@ weights:
   out_of_role: 15
   sensitive_action: 15
   bulk_read: 20
+  off_profile: 40          # identité technique qui sort de son profil attendu (clé de l'outil volée ?)
 hr_multiplier: {NOTICE: 1.5, LEAVE: 2.0}
 half_life_hours: 6
 levels:            # bornes basses
@@ -33,3 +34,18 @@ cloudtrail_tamper_actions: [StopLogging, DeleteTrail, PutEventSelectors]
 read_actions: [GetObject]
 # ASN d'hébergeurs (un humain se connecte rarement depuis un datacenter)
 hosting_asn_keywords: [amazon, google, microsoft, ovh, digitalocean, hetzner, linode, akamai, choopa, vultr, scaleway, contabo]
+
+# --- Anti-bruit (calibration sur données réelles, TP 7) ---
+# 1. Identités techniques : les machines tournent 24 h/24, l'heure ne veut rien dire pour elles.
+#    Leurs appels habituels sont gardés (traçabilité) mais n'apportent ni signal d'heure ni point.
+#    Une action HORS de cette liste déclenche le signal off_profile : c'est ce qu'on attend d'une clé d'outil volée.
+technical_identities:
+  keyguard-reader: [cloudtrail:LookupEvents, sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes,
+                    s3:ListBucket, s3:GetObject, iam:ListAccessKeys, iam:ListUserPolicies,
+                    iam:ListAttachedUserPolicies, sts:GetCallerIdentity]
+  keyguard-responder: [iam:ListAccessKeys, iam:UpdateAccessKey, iam:DeleteAccessKey, iam:PutUserPolicy,
+                       iam:DeleteUserPolicy, sts:GetCallerIdentity]
+# 2. Un même signal ne rapporte des points qu'une fois par clé dans cette fenêtre (pas d'accumulation infinie).
+signal_dedup_minutes: 60
+# 3. Alertes identiques (même clé, même niveau, mêmes raisons) regroupées dans cette fenêtre : un compteur au lieu de N lignes.
+alert_group_minutes: 60

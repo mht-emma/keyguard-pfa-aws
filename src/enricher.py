@@ -59,17 +59,27 @@ class Enricher:
         role = ROLES["roles"].get(emp["role"], {}) if emp else {}
         status = emp["status"] if emp else None
 
+        # --- identité technique (outil KeyGuard) : profil d'actions attendu ---
+        profile = RULES.get("technical_identities", {}).get(ev["username"]) if ev["user_type"] == "IAMUser" else None
+        ev["technical"] = profile is not None
+        ev["off_profile"] = profile is not None and f"{ev['service']}:{ev['action']}" not in profile
+        expected_technical = profile is not None and not ev["off_profile"]
+
+        # --- CloudShell : l'appel part d'une IP d'AWS (Stockholm), pas de celle de l'utilisateur ---
+        ev["via_cloudshell"] = "cloudshell" in (ev.get("user_agent") or "").lower() or ev["service"] == "cloudshell"
+
         # --- signaux réseau ---
         ev["country"] = country
         ev["asn_org"] = asn_org
         ev["is_tor"] = ev["ip"] in self.tor
-        ev["is_hosting"] = bool(asn_org) and any(k in asn_org.lower() for k in RULES["hosting_asn_keywords"])
-        ev["unusual_country"] = country is not None and country not in self.normal["countries"]
+        ev["is_hosting"] = not ev["via_cloudshell"] and bool(asn_org) and \
+            any(k in asn_org.lower() for k in RULES["hosting_asn_keywords"])
+        ev["unusual_country"] = not ev["via_cloudshell"] and country is not None and country not in self.normal["countries"]
 
-        # --- signaux temps ---
+        # --- signaux temps (sans objet pour une machine qui fait son travail habituel) ---
         hour = datetime.strptime(ev["event_time"], "%Y-%m-%dT%H:%M:%SZ").hour
         h0, h1 = self.normal["hours_utc"]
-        ev["unusual_time"] = not (h0 <= hour < h1)
+        ev["unusual_time"] = not expected_technical and not (h0 <= hour < h1)
 
         # --- signaux RH ---
         ev["employee_known"] = emp is not None

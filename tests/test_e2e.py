@@ -15,7 +15,8 @@ sys.path.insert(0, os.getcwd())
 # ---- Faux GeoIP (pas besoin des fichiers .mmdb pour le test) ----
 GEO = {"185.220.101.45": ("DE", "Stiftung Erneuerbare Freiheit"), "90.60.10.10": ("FR", "Orange"),
        "196.117.158.20": ("MA", "Maroc Telecom"), "196.117.158.21": ("MA", "Maroc Telecom"),
-       "196.117.158.30": ("MA", "Maroc Telecom")}
+       "196.117.158.30": ("MA", "Maroc Telecom"), "196.115.81.236": ("MA", "Maroc Telecom"),
+       "13.60.243.77": ("SE", "Amazon.com, Inc.")}
 fake = types.ModuleType("geoip2"); fake.database = types.ModuleType("geoip2.database")
 class _Reader:
     def __init__(self, path): self.kind = "asn" if "ASN" in path else "city"
@@ -163,6 +164,51 @@ dpath, nkeys = gen_dashboard(use_aws=False)
 dash = open(dpath, encoding="utf-8").read()
 check("Vue par clé : une fiche par clé, avec identité, où, comment, impact, risque",
       nkeys >= 4 and all(t in dash for t in ["AKIASARAOPSX", "Identité", "Où", "Comment", "Impact", "Risque", "g4dn.xlarge"]))
+
+# ===== 6. Anti-bruit (calibration sur les données réelles du TP 7) =====
+print("\n== 6. Anti-bruit ==")
+_n = [0]
+def ev(user, source, name, t, ip="196.115.81.236", key=None, ua="aws-cli/2.15", utype="IAMUser"):
+    _n[0] += 1
+    return {"eventID": f"bruit-{_n[0]}", "eventTime": t, "eventSource": f"{source}.amazonaws.com", "eventName": name,
+            "awsRegion": "eu-north-1", "sourceIPAddress": ip, "userAgent": ua,
+            "userIdentity": {"type": utype, "userName": user, "arn": f"arn:aws:iam::1:user/{user}",
+                             "accessKeyId": key or f"AKIA{user.upper().replace('-', '')[:12]}"}}
+def n_alerts(key):
+    with storage.db() as c:
+        return c.execute("SELECT COUNT(*), COALESCE(SUM(occurrences), 0) FROM alerts WHERE access_key = ?", (key,)).fetchone()
+
+# a) KeyGuard qui se surveille lui-même la nuit : 300 appels de son travail habituel
+for i in range(300):
+    name = ["LookupEvents", "ListAccessKeys", "ListUserPolicies"][i % 3]
+    src = "cloudtrail" if name == "LookupEvents" else "iam"
+    storage.save_raw_event(ev("keyguard-reader", src, name, f"2026-12-12T02:{i // 6:02d}:{i % 60:02d}Z", key="AKIAREADERNUIT"), "REPLAY")
+main.process_pending(main.Enricher(), responder)
+check("Anti-bruit : 300 appels nocturnes habituels de keyguard-reader -> 0 alerte, score 0",
+      n_alerts("AKIAREADERNUIT")[0] == 0 and cumulative_score("AKIAREADERNUIT", "2026-12-12T03:00:00Z") == 0)
+
+# b) La même clé fait quelque chose qui ne fait pas partie de son travail : on doit le voir
+for i in range(5):
+    storage.save_raw_event(ev("keyguard-reader", "iam", "CreateUser", f"2026-12-12T03:1{i}:00Z", key="AKIAREADERNUIT"), "REPLAY")
+main.process_pending(main.Enricher(), responder)
+cnt, occ = n_alerts("AKIAREADERNUIT")
+check("Anti-bruit : keyguard-reader hors de son profil (CreateUser) -> alerte off_profile, mais jamais révoqué",
+      cnt >= 1 and ("keyguard-reader", "Quarantine-DenyAll") not in iam.policies)
+check("Anti-bruit : 5 fois la même action hors profil -> 1 seule alerte avec 5 occurrences", cnt == 1 and occ == 5)
+
+# c) Un humain inconnu qui travaille tard : l'heure ne compte qu'une fois par heure
+for i in range(40):
+    storage.save_raw_event(ev("stagiaire.nuit", "ec2", "DescribeInstances", f"2026-12-12T22:{i:02d}:00Z", key="AKIASTAGIAIRE"), "REPLAY")
+main.process_pending(main.Enricher(), responder)
+check("Anti-bruit : 40 appels à 22 h -> unusual_time compté 1 fois (score 10, FAIBLE, aucune alerte)",
+      n_alerts("AKIASTAGIAIRE")[0] == 0 and 9 <= cumulative_score("AKIASTAGIAIRE", "2026-12-12T22:40:00Z") <= 10)
+
+# d) CloudShell : l'appel part d'une IP Amazon en Suède, ce n'est ni un pays étranger ni un hébergeur suspect
+from src.parser import parse  # noqa: E402
+e = main.Enricher().enrich(parse(ev("emma", "sts", "GetCallerIdentity", "2026-12-12T15:00:00Z", ip="13.60.243.77",
+                                    ua="aws-cli/2.15 md/exec-env#CloudShell")))
+check("Anti-bruit : appel depuis CloudShell (IP AWS en Suède) -> ni unusual_country ni is_hosting",
+      e["via_cloudshell"] and not e["unusual_country"] and not e["is_hosting"])
 
 if tor_backup is not None:
     open("data/tor_nodes.txt", "w").write(tor_backup)

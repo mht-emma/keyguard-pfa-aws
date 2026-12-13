@@ -9,7 +9,7 @@ import json
 import time
 
 from src import storage
-from src.config import SETTINGS
+from src.config import RULES, SETTINGS
 from src.detector import evaluate
 from src.enricher import Enricher
 from src.parser import parse
@@ -25,6 +25,14 @@ def process_pending(enricher, responder):
         storage.mark_processed(event_id)
         if v["level"] == "FAIBLE":
             continue
+        # Anti-bruit : même clé, mêmes raisons, dans la fenêtre -> on incrémente l'alerte existante.
+        # Une alerte CRITIQUE n'est regroupée que si l'utilisateur est déjà en réponse (sinon il faut agir).
+        if v["level"] != "CRITIQUE" or storage.is_quarantined(v["username"]):
+            group = storage.find_alert_group(v["access_key"], v["signature"], v["event_time"],
+                                             RULES.get("alert_group_minutes", 60))
+            if group:
+                storage.bump_alert(group, v["event_time"], v["score"])
+                continue
         alert_id = storage.save_alert(v)
         alerts += 1
         print(f"[ALERTE #{alert_id}] {v['level']:8} score={v['score']:5} {v['username']} : {v['details']}")

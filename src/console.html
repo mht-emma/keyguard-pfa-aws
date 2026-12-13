@@ -216,7 +216,7 @@ function keyTab(k){
         ${(r.attached.some(p=>/Administrator|FullAccess/i.test(p))) ? '<div class="banner warn" style="margin:12px 0 0">Droits très larges : une fuite de cette clé exposerait tout le compte.</div>' : ""}`}</div></div>`;
   } else if (subtab === "risque") {
     body = `<div class="card"><h2>Alertes de cette clé</h2>${k.alerts.map(alertOf).filter(Boolean).map(a => `<div class="alert" style="border-left-color:${COL[a.level]}">
-      <div>${badge(a.level)} <b>#${esc(a.id)}</b> <span class="mono mut">${t16(a.time)}</span> · ${esc(a.details)}</div>
+      <div>${badge(a.level)} <b>#${esc(a.id)}</b> <span class="mono mut">${t16(a.time)}</span> · ${esc(a.details)}${occ(a)}</div>
       <ul class="why">${a.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>${a.mitre?`<div class="mut" style="font-size:12.5px;margin-top:4px">MITRE ATT&amp;CK : ${esc(a.mitre)}</div>`:""}</div>`).join("") || '<div class="empty">Aucune alerte pour cette clé.</div>'}</div>
       <div class="card"><h2>Réponses appliquées</h2>${S.actions.filter(x=>x.user===k.user).map(x=>`<div class="queue"><li><span class="pill">${esc(x.action)}</span><div class="who">${esc(x.status)}<small>${t16(x.at)}</small></div></li></div>`).join("") || '<div class="empty">Aucune action.</div>'}</div>`;
   } else {
@@ -229,6 +229,8 @@ function keyTab(k){
     <div class="subtabs">${tabs.map(([id,l])=>`<button data-sub="${id}" class="${subtab===id?"on":""}">${l}</button>`).join("")}</div></div>${body}`;
 }
 
+// Alerte regroupée (anti-bruit) : "x12 occurrences, dernière à 02:57"
+const occ = a => a.count > 1 ? `<br><span class="pill">x${esc(a.count)} occurrences</span> <span class="mut">dernière ${t16(a.last)}</span>` : "";
 function alertsTab(){
   return `<div class="card"><h2>Alertes <div class="filters"><select id="alf" aria-label="Niveau"><option value="">Tous les niveaux</option>${[...LV].reverse().map(l=>`<option value="${l}">${LABEL[l]}</option>`).join("")}</select></div></h2>
   <div class="scroll"><table id="atab"><thead><tr><th>#</th><th>Heure (UTC)</th><th>Utilisateur / clé</th><th>Niveau</th><th>Pourquoi ce niveau</th><th>MITRE ATT&amp;CK</th><th>Détails</th></tr></thead><tbody></tbody></table></div></div>`;
@@ -237,7 +239,7 @@ function fillAlerts(){
   const lv = $("alf").value;
   $("atab").querySelector("tbody").innerHTML = S.alerts.filter(a => !lv || a.level === lv).map(a => `<tr class="click" data-go="${esc(a.key)}"><td>${esc(a.id)}</td><td class="mono">${t16(a.time)}</td>
     <td><b>${esc(a.user)}</b><br><span class="mono mut">${esc(a.key)}</span></td><td>${badge(a.level)}<br><span class="mut">score ${esc(a.score)}</span></td>
-    <td><ul class="why" style="margin:0">${a.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></td><td>${esc(a.mitre)}</td><td>${esc(a.details)}</td></tr>`).join("")
+    <td><ul class="why" style="margin:0">${a.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></td><td>${esc(a.mitre)}</td><td>${esc(a.details)}${occ(a)}</td></tr>`).join("")
     || '<tr><td colspan="7" class="empty">Aucune alerte.</td></tr>';
 }
 function journalTab(){

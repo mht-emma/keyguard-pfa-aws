@@ -11,8 +11,8 @@ COLORS = {"CRITIQUE": "#b91c1c", "ELEVE": "#ea580c", "MODERE": "#ca8a04", "FAIBL
 
 def generate():
     with db() as c:
-        alerts = c.execute("SELECT alert_id, event_time, username, access_key, level, score, why, mitre, details "
-                           "FROM alerts WHERE level != 'FAIBLE' ORDER BY alert_id DESC").fetchall()
+        alerts = c.execute("SELECT alert_id, event_time, username, access_key, level, score, why, mitre, details, "
+                           "COALESCE(occurrences, 1), COALESCE(last_seen, event_time) FROM alerts WHERE level != 'FAIBLE' ORDER BY alert_id DESC").fetchall()
         actions = {r[0]: (r[1], r[2]) for r in c.execute("SELECT alert_id, action, status FROM actions")}
     e = lambda x: html.escape(str(x if x is not None else ""))   # les champs viennent des logs : on échappe
     rows = []
@@ -22,7 +22,8 @@ def generate():
         rows.append(
             f"<tr><td>#{a[0]}</td><td>{e(a[1])}</td><td>{e(a[2])}<br><small>{e(a[3])}</small></td>"
             f"<td><b style='color:{COLORS.get(a[4], '#000')}'>{e(a[4])}</b><br>score {e(a[5])}</td>"
-            f"<td>{why}</td><td>{e(a[7])}</td><td>{e(a[8])}</td>"
+            f"<td>{why}</td><td>{e(a[7])}</td><td>{e(a[8])}"
+            + (f"<br><small>x{a[9]} occurrences, dernière {e(a[10])}</small>" if a[9] > 1 else "") + "</td>"
             f"<td>{e(act[0] + ' / ' + act[1]) if act else '-'}</td></tr>")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     page = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>IAM KeyGuard - rapport</title>

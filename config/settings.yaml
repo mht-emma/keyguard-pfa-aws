@@ -4,10 +4,10 @@ aws:
   iam_events_region: us-east-1    # IAM est global : ses événements ne se lisent qu'ici (LookupEvents)
   reader_profile: keyguard-reader
   responder_profile: keyguard-responder
-  sqs_queue_url: "https://sqs.eu-north-1.amazonaws.com/VOTRE_ID_COMPTE/keyguard-events-queue"
-  s3_bucket: "NOM_DU_BUCKET_CREE_PAR_CLOUDTRAIL"
+  sqs_queue_url: "https://sqs.eu-north-1.amazonaws.com/733385856800/keyguard-events-queue"
+  s3_bucket: "aws-cloudtrail-logs-733385856800-a90dee11"
   s3_regions: [eu-north-1, us-east-1]   # dossiers du trail multi-région à lire (us-east-1 = IAM, STS, connexions console)
-  account_id: "VOTRE_ID_COMPTE"
+  account_id: "733385856800"
 
 collector:
   sqs_every_s: 5          # chemin rapide
@@ -16,7 +16,7 @@ collector:
   s3_every_s: 600         # rattrapage / historique
 
 response:
-  dry_run: true           # true = le responder affiche ce qu'il ferait sans rien toucher. Passer à false pour les vrais tests.
+  dry_run: false           # true = le responder affiche ce qu'il ferait sans rien toucher. Passer à false pour les vrais tests.
 
 paths:
   db: data/keyguard.db

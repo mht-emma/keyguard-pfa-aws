@@ -66,9 +66,11 @@ def build_state(use_aws=True, iam_client=None):
     storage.init_db()
     with storage.db() as c:
         events = [json.loads(p) for (p,) in c.execute("SELECT payload FROM raw_events ORDER BY event_time")]
-        alerts = [dict(zip(["id", "time", "user", "key", "level", "score", "why", "mitre", "details", "created"], r))
+        alerts = [dict(zip(["id", "time", "user", "key", "level", "score", "why", "mitre", "details", "created",
+                            "count", "last"], r))
                   for r in c.execute("SELECT alert_id, event_time, username, access_key, level, score, why, mitre, "
-                                     "details, created_at FROM alerts ORDER BY alert_id DESC")]
+                                     "details, created_at, COALESCE(occurrences, 1), COALESCE(last_seen, event_time) "
+                                     "FROM alerts ORDER BY alert_id DESC")]
         actions = [dict(zip(["id", "alert", "user", "action", "status", "details", "at"], r))
                    for r in c.execute("SELECT action_id, alert_id, username, action, status, details, done_at "
                                       "FROM actions ORDER BY action_id DESC")]
