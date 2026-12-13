@@ -15,7 +15,7 @@ critical_apps:
   app.facturation:
     application: "Service de facturation (export S3 des factures)"
     mode: contain
-    allowed_ips: ["196.117.158.50/32"]     # IP publique du serveur de l'application (à adapter)
+    allowed_ips: ["196.117.?.?/32"]     # IP publique du serveur de l'application , le mien est 
     runbook: "Rotation : créer une nouvelle clé, la déposer dans le coffre de l'application, redémarrer, puis désactiver l'ancienne."
 
 # Actions interdites pendant un confinement (persistance, élévation de privilèges, destruction, évasion)
