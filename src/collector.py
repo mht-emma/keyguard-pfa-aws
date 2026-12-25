@@ -8,9 +8,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 
-import boto3
-
-from src import storage
+from src import aws_session, storage
 from src.config import SETTINGS
 
 AWS = SETTINGS["aws"]
@@ -23,8 +21,8 @@ def _utcnow():
 
 class Collector:
     def __init__(self, session=None):
-        # Profil de lecture uniquement (aucun droit d'écriture sur IAM)
-        self.session = session or boto3.Session(profile_name=AWS["reader_profile"])
+        # Rôle de lecture uniquement (aucun droit d'écriture sur IAM), identifiants temporaires
+        self.session = session or aws_session.session("read")
         self.sqs = self.session.client("sqs", region_name=AWS["region"])
         self.s3 = self.session.client("s3", region_name=AWS["region"])
         self.ct_iam = self.session.client("cloudtrail", region_name=AWS["iam_events_region"])

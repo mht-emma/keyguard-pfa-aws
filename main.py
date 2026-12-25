@@ -57,13 +57,21 @@ def replay(folder, responder):
 
 
 def run(once=False):
+    from src import aws_session
     from src.collector import Collector
     from src.responder import Responder
+    if aws_session.mode() == "disconnected":
+        print("[!] Compte AWS déconnecté : la surveillance est arrêtée. Reconnectez-le dans la console (Paramètres).")
+        return
     col, enricher, responder = Collector(), Enricher(), Responder()
+    print(f"[*] Accès AWS : {'rôles temporaires (AssumeRole)' if aws_session.mode() == 'roles' else 'profils locaux (ancien mode)'}")
     print(f"[*] KeyGuard démarré (dry_run={responder.dry_run})")
     cfg = SETTINGS["collector"]
     last = {"lookup": 0, "s3": 0}
     while True:
+        if aws_session.mode() == "disconnected":
+            print("[*] Compte déconnecté depuis la console : arrêt de la surveillance.")
+            break
         try:
             col.poll_sqs()
             now = time.time()

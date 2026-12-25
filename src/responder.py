@@ -10,9 +10,7 @@ restore.py annule une révocation ou un confinement (jamais une confirmation).
 """
 import json
 
-import boto3
-
-from src import storage
+from src import inventory, storage
 from src.config import PROTECTION, SETTINGS
 
 DENY_ALL = {
@@ -34,15 +32,32 @@ def containment_policy(allowed_ips):
 
 
 def critical_app(user):
-    return (PROTECTION.get("critical_apps") or {}).get(user)
+    return inventory.critical_app(user)
+
+
+def current_dry_run():
+    """Mode choisi dans la console (Simulation / Automatique), sinon settings.yaml."""
+    m = storage.get_setting("mode")
+    return SETTINGS["response"]["dry_run"] if m is None else (m == "simulation")
+
+
+def protected(user, key=None):
+    return user in PROTECTION["protected_users"] or inventory.is_tool(user) or (key and key in PROTECTION["protected_keys"])
 
 
 class Responder:
     def __init__(self, iam_client=None, dry_run=None):
-        self.dry_run = SETTINGS["response"]["dry_run"] if dry_run is None else dry_run
-        # Profil dédié à la réponse, distinct du profil de lecture
-        self.iam = iam_client or boto3.Session(profile_name=SETTINGS["aws"]["responder_profile"]).client("iam")
+        self._dry_run = dry_run      # None = suivre le mode choisi dans la console, relu à chaque réponse
+        # Rôle dédié à la réponse, distinct du rôle de lecture (identifiants temporaires)
+        if iam_client is None:
+            from src import aws_session
+            iam_client = aws_session.client("respond", "iam")
+        self.iam = iam_client
         self.cb = PROTECTION["circuit_breaker"]
+
+    @property
+    def dry_run(self):
+        return current_dry_run() if self._dry_run is None else self._dry_run
 
     def handle(self, verdict, alert_id, new_key_user=None):
         policy = PROTECTION["response"].get(verdict["level"], "log")
@@ -61,8 +76,8 @@ class Responder:
         user = verdict["username"]
         if verdict.get("user_type") != "IAMUser":
             return self._skip(alert_id, user, f"identité de type {verdict.get('user_type')} (seuls les utilisateurs IAM sont gérés)")
-        if user in PROTECTION["protected_users"] or verdict.get("access_key") in PROTECTION["protected_keys"]:
-            return self._skip(alert_id, user, "identité protégée (critical_keys.yaml)")
+        if protected(user, verdict.get("access_key")):
+            return self._skip(alert_id, user, "identité protégée (outil KeyGuard)")
         if storage.is_quarantined(user):
             # Déjà traité : nouvelle alerte journalisée, pas de nouvelle action (ne compte pas pour le disjoncteur)
             return self._skip(alert_id, user, f"réponse déjà en cours ({storage.response_state(user)})")
@@ -91,7 +106,7 @@ class Responder:
             return self.contain(verdict, alert_id, app or {})
 
         targets = [user] + ([new_key_user] if new_key_user and new_key_user != user
-                            and new_key_user not in PROTECTION["protected_users"] else [])
+                            and not protected(new_key_user) else [])
         report = {"event_time": verdict["event_time"], "users": {}}
         try:
             report["users"] = self._snapshot(targets)

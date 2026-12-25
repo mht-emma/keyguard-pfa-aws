@@ -5,10 +5,7 @@ Réactive uniquement les clés qui étaient actives AVANT l'attaque : une clé c
 de l'alerte ou après (persistance de l'attaquant) reste désactivée et doit être supprimée à la main."""
 import sys
 
-import boto3
-
 from src import storage
-from src.config import SETTINGS
 from src.responder import CONTAIN_POLICY, POLICY_NAME
 
 
@@ -33,7 +30,9 @@ def restore_user(user, iam=None):
 
 
 def _apply(alert_id, user, details, iam=None):
-    iam = iam or boto3.Session(profile_name=SETTINGS["aws"]["responder_profile"]).client("iam")
+    if iam is None:
+        from src import aws_session
+        iam = aws_session.client("respond", "iam")
     attack_time = details["event_time"]
     if details.get("mode") == "CONTAINED":          # confinement : la clé n'a jamais été coupée
         for u in details["users"]:

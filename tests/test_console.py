@@ -23,7 +23,7 @@ if os.path.exists(DB):
 os.makedirs("reports", exist_ok=True)
 import main  # noqa: E402
 from src import storage  # noqa: E402
-from src.config import SETTINGS  # noqa: E402
+from src.config import PROTECTION, SETTINGS  # noqa: E402
 storage.init_db()
 main.replay("tests/samples", None)
 
@@ -104,7 +104,7 @@ pol = iam.policies.get(("app.facturation", "KeyGuard-Containment"))
 check("Auto : application critique CONFINÉE, pas révoquée (clé toujours active)", ok and pol and iam.keys["app.facturation"][0]["Status"] == "Active"
       and ("app.facturation", "Quarantine-DenyAll") not in iam.policies)
 check("Confinement : actions dangereuses interdites + IP hors liste refusées", "iam:*" in pol["Statement"][0]["Action"]
-      and pol["Statement"][1]["Condition"]["NotIpAddress"]["aws:SourceIp"] == ["196.117.158.50/32"])
+      and pol["Statement"][1]["Condition"]["NotIpAddress"]["aws:SourceIp"] == PROTECTION["critical_apps"]["app.facturation"]["allowed_ips"])
 st = json.loads(call("/api/state")[1])
 app = next(k for k in st["keys"] if k["key"] == "AKIAAPPFACTU")
 check("Console : badge application critique + état confiné", app["critical_app"] and app["response"] == "CONTAINED")

@@ -1,0 +1,132 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Connexion d'un compte AWS a KeyGuard. Cree deux roles que seul le compte de l'editeur peut utiliser,
+  avec le code de connexion (ExternalId) de ce client. Aucune cle d'acces n'est echangee.
+  Pour deconnecter KeyGuard : supprimer cette pile. Les roles disparaissent et tout acces s'arrete.
+
+Parameters:
+  EditeurAccountId:
+    Type: String
+    AllowedPattern: "^[0-9]{12}$"
+    Description: Numero du compte AWS de l'editeur de KeyGuard (12 chiffres).
+  ExternalId:
+    Type: String
+    AllowedPattern: "^kg-[a-f0-9]{6,32}$"
+    Description: Code de connexion affiche par KeyGuard (ex. kg-7f3a9c).
+  EditeurPrincipal:
+    Type: String
+    Default: ""
+    Description: >
+      Optionnel. ARN exact de l'identite KeyGuard autorisee (ex. arn:aws:iam::123456789012:user/keyguard-platform).
+      Vide = tout le compte editeur, toujours avec le code de connexion.
+  EventsQueueArn:
+    Type: String
+    Default: ""
+    Description: Optionnel. ARN de la file SQS ou arrivent les evenements CloudTrail (lecture par KeyGuard).
+  TrailBucketName:
+    Type: String
+    Default: ""
+    Description: Optionnel. Nom du bucket ou CloudTrail ecrit ses fichiers (lecture par KeyGuard).
+
+Conditions:
+  HasPrincipal: !Not [!Equals [!Ref EditeurPrincipal, ""]]
+  HasQueue: !Not [!Equals [!Ref EventsQueueArn, ""]]
+  HasBucket: !Not [!Equals [!Ref TrailBucketName, ""]]
+
+Resources:
+  # ---------- Role 1 : lecture seule ----------
+  KeyGuardReadRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: KeyGuardReadRole
+      Description: KeyGuard - lecture des journaux CloudTrail et de l'etat des cles. Aucune modification possible.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !If [HasPrincipal, !Ref EditeurPrincipal, !Sub "arn:aws:iam::${EditeurAccountId}:root"]
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      Policies:
+        - PolicyName: keyguard-lecture
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: JournauxEtCles
+                Effect: Allow
+                Action:
+                  - cloudtrail:LookupEvents
+                  - iam:ListUsers
+                  - iam:ListAccessKeys
+                  - iam:ListUserPolicies
+                  - iam:ListAttachedUserPolicies
+                  - iam:GetAccessKeyLastUsed
+                Resource: "*"
+              - !If
+                - HasQueue
+                - Sid: FileEvenements
+                  Effect: Allow
+                  Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                  Resource: !Ref EventsQueueArn
+                - !Ref AWS::NoValue
+              - !If
+                - HasBucket
+                - Sid: FichiersDuTrail
+                  Effect: Allow
+                  Action: [s3:ListBucket, s3:GetObject]
+                  Resource:
+                    - !Sub "arn:aws:s3:::${TrailBucketName}"
+                    - !Sub "arn:aws:s3:::${TrailBucketName}/*"
+                - !Ref AWS::NoValue
+
+  # ---------- Role 2 : reponse (couper ou confiner un acces) ----------
+  KeyGuardResponderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: KeyGuardResponderRole
+      Description: KeyGuard - desactiver une cle, poser ou retirer une quarantaine. Rien d'autre.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !If [HasPrincipal, !Ref EditeurPrincipal, !Sub "arn:aws:iam::${EditeurAccountId}:root"]
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      Policies:
+        - PolicyName: keyguard-reponse
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: CouperOuConfiner
+                Effect: Allow
+                Action:
+                  - iam:ListAccessKeys
+                  - iam:UpdateAccessKey
+                  - iam:DeleteAccessKey
+                  - iam:PutUserPolicy
+                  - iam:DeleteUserPolicy
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:user/*"
+              - Sid: JamaisLesOutilsKeyGuard
+                Effect: Deny
+                Action:
+                  - iam:UpdateAccessKey
+                  - iam:DeleteAccessKey
+                  - iam:PutUserPolicy
+                  - iam:DeleteUserPolicy
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:user/keyguard-*"
+
+Outputs:
+  ReadRoleArn:
+    Description: A coller dans KeyGuard, Parametres > Connecter un compte AWS (role de lecture).
+    Value: !GetAtt KeyGuardReadRole.Arn
+  ResponderRoleArn:
+    Description: A coller dans KeyGuard (role de reponse).
+    Value: !GetAtt KeyGuardResponderRole.Arn

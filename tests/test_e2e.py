@@ -162,8 +162,9 @@ check("Rapport généré avec la colonne 'Pourquoi ce niveau'", "Pourquoi ce niv
 from src.dashboard import generate as gen_dashboard  # noqa: E402
 dpath, nkeys = gen_dashboard(use_aws=False)
 dash = open(dpath, encoding="utf-8").read()
-check("Vue par clé : une fiche par clé, avec identité, où, comment, impact, risque",
-      nkeys >= 4 and all(t in dash for t in ["AKIASARAOPSX", "Identité", "Où", "Comment", "Impact", "Risque", "g4dn.xlarge"]))
+check("Console : fiche par clé (où, comment, impact) et incidents en clair (pourquoi, décision)",
+      nkeys >= 4 and all(t in dash for t in ["AKIASARAOPSX", "Où", "Comment", "Impact", "Pourquoi c'est inhabituel",
+                                             "Votre décision", "g4dn.xlarge"]))
 
 # ===== 6. Anti-bruit (calibration sur les données réelles du TP 7) =====
 print("\n== 6. Anti-bruit ==")

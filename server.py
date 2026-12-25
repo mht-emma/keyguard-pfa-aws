@@ -7,18 +7,30 @@ Les actions respectent dry_run (settings.yaml) et sont toutes journalisées dans
 import argparse
 import io
 import json
+import os
 import secrets
 import sqlite3
 import webbrowser
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from src import storage
+from src import aws_session, inventory, storage
 from src.config import SETTINGS
 from src.dashboard import build_state, render_page
 
 TOKEN = secrets.token_urlsafe(24)
-CFG = {"aws": True, "port": 8080, "iam_client": None, "responder_iam": None}   # modifiable par les tests
+CFG = {"aws": True, "port": 8080, "iam_client": None, "responder_iam": None,   # modifiable par les tests
+       "sts": None, "iam_factory": None}
+TEMPLATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "infra", "keyguard-connexion.yaml")
+
+
+def _aws_blocked():
+    """Message de refus si une action AWS n'est pas possible (hors ligne ou compte déconnecté), sinon None."""
+    if aws_session.mode() == "disconnected":
+        return "Le compte AWS est déconnecté : KeyGuard n'agit plus. Reconnectez-le dans Paramètres."
+    if not CFG["aws"] and CFG["responder_iam"] is None:
+        return "Mode --no-aws : les actions sur AWS sont désactivées. Relancez sans --no-aws pour agir."
+    return None
 
 
 def key_owner(key):
@@ -34,8 +46,9 @@ def key_owner(key):
 
 def do_revoke(body, mode="revoke"):
     from src.responder import Responder
-    if not CFG["aws"] and CFG["responder_iam"] is None:
-        return False, "Mode --no-aws : les actions sur AWS sont désactivées. Relancez sans --no-aws pour agir."
+    blocked = _aws_blocked()
+    if blocked:
+        return False, blocked
     key = str(body.get("key", ""))
     user, last = key_owner(key)
     if not user:
@@ -58,8 +71,9 @@ def do_contain(body):
 def do_confirm(body):
     """Suppression définitive : exige que l'identifiant de la clé soit retapé (double confirmation)."""
     from src.responder import Responder
-    if not CFG["aws"] and CFG["responder_iam"] is None:
-        return False, "Mode --no-aws : les actions sur AWS sont désactivées. Relancez sans --no-aws pour agir."
+    blocked = _aws_blocked()
+    if blocked:
+        return False, blocked
     key = str(body.get("key", ""))
     if str(body.get("confirm", "")) != key:
         return False, "Confirmation refusée : l'identifiant de clé retapé ne correspond pas."
@@ -71,8 +85,9 @@ def do_confirm(body):
 
 def do_restore(body):
     import restore
-    if not CFG["aws"] and CFG["responder_iam"] is None:
-        return False, "Mode --no-aws : les actions sur AWS sont désactivées. Relancez sans --no-aws pour agir."
+    blocked = _aws_blocked()
+    if blocked:
+        return False, blocked
     user = str(body.get("user", ""))
     out = io.StringIO()
     try:
@@ -85,6 +100,8 @@ def do_restore(body):
 
 
 def do_scan(_body):
+    if aws_session.mode() == "disconnected":
+        return False, "Le compte AWS est déconnecté : la collecte est arrêtée."
     if not CFG["aws"]:
         return False, "Mode --no-aws : la collecte AWS est désactivée."
     import main
@@ -102,8 +119,73 @@ def do_scan(_body):
     return True, f"Analyse terminée : {n} nouvel(s) événement(s), {alerts} alerte(s)."
 
 
+def do_acknowledge(body):
+    """« Ce n'était pas légitime : garder l'accès coupé » ou « Examiné » : décision humaine, journalisée."""
+    user = str(body.get("user", ""))
+    alert = body.get("alert")
+    if not user or not isinstance(alert, int):
+        return False, "Incident inconnu."
+    storage.log_action(alert, user, "ACKNOWLEDGED", "SUCCESS", {"note": str(body.get("note", ""))[:200]})
+    return True, "Décision enregistrée. L'incident est classé."
+
+
+def do_mode(body):
+    m = body.get("mode")
+    if m not in ("simulation", "automatique"):
+        return False, "Mode inconnu."
+    storage.set_setting("mode", m)
+    return True, ("Mode simulation : KeyGuard signale ce qu'il ferait, sans rien couper." if m == "simulation"
+                  else "Mode automatique : KeyGuard coupe ou confine un accès dès qu'un incident critique est détecté.")
+
+
+def _inv(fn, ok_msg):
+    def run(body):
+        try:
+            return True, ok_msg.format(fn(body))
+        except inventory.InvalidInput as e:
+            return False, str(e)
+    return run
+
+
+def do_import(body):
+    try:
+        n, errors = inventory.import_people_csv(str(body.get("csv", ""))[:500_000])
+    except inventory.InvalidInput as e:
+        return False, str(e)
+    return n > 0, f"{n} personne(s) importée(s)." + (" Erreurs : " + " ; ".join(errors) if errors else "")
+
+
+def do_delete_identity(body):
+    try:
+        return inventory.delete_identity(body.get("user")), "Retiré de l'inventaire."
+    except inventory.InvalidInput as e:
+        return False, str(e)
+
+
+def do_connect(body):
+    if not CFG["aws"] and CFG["sts"] is None:
+        return False, "Mode --no-aws : la connexion à AWS est désactivée. Relancez sans --no-aws."
+    return aws_session.verify_and_connect(body.get("read_role_arn"), body.get("responder_role_arn"),
+                                          sts=CFG["sts"], iam_factory=CFG["iam_factory"])
+
+
+def do_disconnect(body):
+    c = aws_session.connection()
+    if c.get("status") != "connected":
+        return False, "Aucun compte connecté."
+    if str(body.get("confirm", "")).replace(" ", "") != c.get("account_id"):
+        return False, "Confirmation refusée : retapez le numéro du compte (12 chiffres)."
+    account = aws_session.disconnect(erase=bool(body.get("erase")))
+    return True, (f"Compte {account} déconnecté : KeyGuard n'utilise plus aucun accès. "
+                  "Dernière étape, dans votre console AWS : CloudFormation, pile KeyGuard-Connexion, Supprimer.")
+
+
 ACTIONS = {"/api/revoke": do_revoke, "/api/contain": do_contain, "/api/confirm": do_confirm,
-           "/api/restore": do_restore, "/api/scan": do_scan}
+           "/api/restore": do_restore, "/api/scan": do_scan, "/api/acknowledge": do_acknowledge,
+           "/api/mode": do_mode, "/api/people/save": _inv(inventory.upsert_person, "{} enregistré."),
+           "/api/apps/save": _inv(inventory.upsert_application, "Application {} enregistrée."),
+           "/api/people/import": do_import, "/api/identity/delete": do_delete_identity,
+           "/api/connect": do_connect, "/api/disconnect": do_disconnect}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -137,6 +219,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(403, {"ok": False, "message": "Hôte refusé"})
         if self.path in ("/", "/index.html"):
             return self._send(200, render_page(self._state(), live=True, token=TOKEN), "text/html; charset=utf-8")
+        if self.path == "/modele/keyguard-connexion.yaml":
+            with open(TEMPLATE_FILE, encoding="utf-8") as f:
+                data = f.read().encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-yaml; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="keyguard-connexion.yaml"')
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            return self.wfile.write(data)
         if self.path == "/api/state":
             if self.headers.get("X-KeyGuard-Token") != TOKEN:
                 return self._json(403, {"ok": False, "message": "Jeton invalide"})
@@ -150,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
         if not fn:
             return self._json(404, {"ok": False, "message": "Introuvable"})
         try:
-            length = min(int(self.headers.get("Content-Length") or 0), 10_000)
+            length = min(int(self.headers.get("Content-Length") or 0), 600_000)
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError

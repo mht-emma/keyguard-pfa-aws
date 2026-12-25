@@ -4,8 +4,8 @@ import ipaddress
 from datetime import datetime
 from fnmatch import fnmatch
 
-from src import storage
-from src.config import EMPLOYEES, ROLES, RULES, SETTINGS
+from src import inventory, storage
+from src.config import ROLES, RULES, SETTINGS
 
 PATHS = SETTINGS["paths"]
 
@@ -55,7 +55,8 @@ class Enricher:
 
     def enrich(self, ev):
         country, asn_org = self._geo(ev["ip"])
-        emp = EMPLOYEES.get(ev["username"]) if ev["user_type"] == "IAMUser" else None
+        # Personne (rôle + statut RH) ou application (rôle seul, jamais de statut RH)
+        emp = inventory.profile_for(ev["username"]) if ev["user_type"] == "IAMUser" else None
         role = ROLES["roles"].get(emp["role"], {}) if emp else {}
         status = emp["status"] if emp else None
 

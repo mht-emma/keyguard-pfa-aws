@@ -48,6 +48,24 @@ CREATE TABLE IF NOT EXISTS signal_hits (     -- anti-bruit : quand un signal a r
     signal      TEXT,
     event_time  TEXT
 );
+CREATE TABLE IF NOT EXISTS people (          -- inventaire : les personnes (saisies dans la console ou importées)
+    iam_user    TEXT PRIMARY KEY,
+    name        TEXT,
+    role        TEXT,                      -- code de rôle métier (roles.yaml) : OPS, DEV, FIN...
+    status      TEXT,                      -- ACTIVE / NOTICE / LEAVE / TERMINATED
+    end_date    TEXT
+);
+CREATE TABLE IF NOT EXISTS applications (    -- inventaire : les applications (jamais de statut RH)
+    iam_user    TEXT PRIMARY KEY,
+    name        TEXT,
+    description TEXT,
+    owner       TEXT,
+    role        TEXT DEFAULT 'APP',        -- profil d'actions attendu (roles.yaml)
+    critical    INTEGER DEFAULT 1,         -- 1 = confinée au lieu d'être coupée
+    allowed_ips TEXT,                      -- JSON : ["196.117.158.50/32"]
+    runbook     TEXT
+);
+CREATE TABLE IF NOT EXISTS settings_kv (name TEXT PRIMARY KEY, value TEXT);   -- réglages modifiables dans la console
 CREATE TABLE IF NOT EXISTS s3_files (key TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, value TEXT);
 """
@@ -250,3 +268,23 @@ def get_state(name, default=None):
 def set_state(name, value):
     with db() as c:
         c.execute("INSERT OR REPLACE INTO state VALUES (?,?)", (name, value))
+
+
+# ---------- réglages modifiables depuis la console ----------
+def get_setting(name, default=None):
+    with db() as c:
+        row = c.execute("SELECT value FROM settings_kv WHERE name = ?", (name,)).fetchone()
+    return json.loads(row[0]) if row else default
+
+
+def set_setting(name, value):
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO settings_kv VALUES (?,?)", (name, json.dumps(value)))
+
+
+def erase_collected_data():
+    """Déconnexion avec effacement : supprime tout ce qui a été collecté sur le compte du client."""
+    with db() as c:
+        for table in ("raw_events", "score_points", "signal_hits", "alerts", "actions", "s3_files", "people", "applications"):
+            c.execute(f"DELETE FROM {table}")
+        c.execute("DELETE FROM state")

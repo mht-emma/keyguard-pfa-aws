@@ -8,9 +8,10 @@ import os
 from collections import Counter
 from datetime import datetime, timezone
 
-from src import storage
-from src.config import EMPLOYEES, PROTECTION, SETTINGS
+from src import aws_session, inventory, narration, storage
+from src.config import PROTECTION, SETTINGS
 from src.detector import cumulative_score, level_from_score
+from src.responder import current_dry_run, protected
 
 LEVEL_ORDER = ["FAIBLE", "MODERE", "ELEVE", "CRITIQUE"]
 WRITE_PREFIXES = ("Create", "Put", "Delete", "Update", "Attach", "Detach", "Run", "Terminate", "Stop",
@@ -26,8 +27,7 @@ class IamReader:
             self.error = None if client else "IAM non interrogé (mode hors ligne)"
             return
         try:
-            import boto3
-            self.client = boto3.Session(profile_name=SETTINGS["aws"]["reader_profile"]).client("iam")
+            self.client = aws_session.client("read", "iam")
         except Exception as ex:
             self.error = f"IAM indisponible : {ex}"
 
@@ -65,11 +65,13 @@ def _top(counter, n=8):
 def build_state(use_aws=True, iam_client=None):
     storage.init_db()
     with storage.db() as c:
-        events = [json.loads(p) for (p,) in c.execute("SELECT payload FROM raw_events ORDER BY event_time")]
+        rows = c.execute("SELECT payload, source, received_at FROM raw_events ORDER BY event_time").fetchall()
+        events = [json.loads(p) for p, _, _ in rows]
+        sources = {e.get("eventID"): (src, rec) for e, (_, src, rec) in zip(events, rows)}
         alerts = [dict(zip(["id", "time", "user", "key", "level", "score", "why", "mitre", "details", "created",
-                            "count", "last"], r))
+                            "count", "last", "event_id"], r))
                   for r in c.execute("SELECT alert_id, event_time, username, access_key, level, score, why, mitre, "
-                                     "details, created_at, COALESCE(occurrences, 1), COALESCE(last_seen, event_time) "
+                                     "details, created_at, COALESCE(occurrences, 1), COALESCE(last_seen, event_time), event_id "
                                      "FROM alerts ORDER BY alert_id DESC")]
         actions = [dict(zip(["id", "alert", "user", "action", "status", "details", "at"], r))
                    for r in c.execute("SELECT action_id, alert_id, username, action, status, details, done_at "
@@ -126,11 +128,11 @@ def build_state(use_aws=True, iam_client=None):
         for a in mine:
             if LEVEL_ORDER.index(a["level"]) > LEVEL_ORDER.index(level):
                 level = a["level"]
-        emp = EMPLOYEES.get(p["user"]) or {}
+        emp = inventory.profile_for(p["user"]) or {}
         info = iam.user_info(p["user"])
         resp = storage.response_state(p["user"])
         quarantined = resp in ("REVOKED", "CONTAINED", "CONFIRMED")
-        app = (PROTECTION.get("critical_apps") or {}).get(p["user"])
+        app = inventory.critical_app(p["user"])
         real = (info.get("keys") or {}).get(p["key"])
         label = {"REVOKED": "quarantaine", "CONTAINED": "confinée", "CONFIRMED": "supprimée"}.get(resp)
         if resp == "CONFIRMED":
@@ -141,8 +143,8 @@ def build_state(use_aws=True, iam_client=None):
             state = {"REVOKED": "Coupée (quarantaine)", "CONTAINED": "Confinée (clé active, accès restreint)"}.get(resp, "Inconnu (IAM non lu)")
         keys.append({
             "key": p["key"], "user": p["user"], "role": emp.get("role"), "hr_status": emp.get("status"),
-            "end_date": emp.get("end_date"), "protected": p["user"] in PROTECTION["protected_users"]
-            or p["key"] in PROTECTION["protected_keys"],
+            "end_date": emp.get("end_date"), "protected": bool(protected(p["user"], p["key"])),
+            "kind": inventory.kind(p["user"]), "name": inventory.display_name(p["user"]),
             "level": level, "score": score, "state": state, "iam_status": real, "quarantined": quarantined,
             "response": resp, "critical_app": app,
             "first": p["ev"][0]["eventTime"], "last": last, "count": len(p["ev"]),
@@ -159,12 +161,170 @@ def build_state(use_aws=True, iam_client=None):
                           "r": r.get("awsRegion"), "e": r.get("errorCode")} for r in p["ev"][-40:][::-1]],
         })
     keys.sort(key=lambda k: (-LEVEL_ORDER.index(k["level"]), -k["score"]))
+    by_id = {e.get("eventID"): e for e in events}
+    incidents = build_incidents(alerts, actions, by_id, sources, geo)
+    conn = aws_session.connection()
     return {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "dry_run": SETTINGS["response"]["dry_run"], "iam_error": iam.error,
+        "dry_run": current_dry_run(), "iam_error": iam.error,
         "keys": keys, "alerts": alerts, "actions": actions,
         "temp": [{"type": t, "session": s, "count": n} for (t, s), n in temp.most_common(25)],
         "events_total": len(events),
+        # --- console v2 : lisible par tous ---
+        "incidents": incidents,
+        "inventory": build_inventory(keys),
+        "protections": build_protections(actions, alerts),
+        "summary": build_summary(incidents, keys, actions),
+        "connection": {k: conn.get(k) for k in ("status", "external_id", "account_id", "read_role_arn",
+                                                 "responder_role_arn", "connected_at", "previous_account_id",
+                                                 "disconnected_at", "keys_found", "users_found")},
+        "access_mode": aws_session.mode(), "quick_link": aws_session.quick_create_link(),
+        "editor_account": str(SETTINGS["aws"].get("editor_account_id") or SETTINGS["aws"].get("account_id") or ""),
+        "roles": inventory.roles_for_people(),
+    }
+
+
+DECISION_STATES = ("REVOKED", "CONTAINED", "DRY_RUN")
+FINAL_STATES = {"RESTORED": "Accès rétabli", "CONFIRMED": "Clé supprimée définitivement",
+                "ACKNOWLEDGED": "Examiné : décision prise"}
+
+
+def _secs(a, b):
+    try:
+        fmt = "%Y-%m-%dT%H:%M:%SZ"
+        return int((datetime.strptime(b, fmt) - datetime.strptime(a, fmt)).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
+def _who(user):
+    p, a = inventory.person(user), inventory.application(user)
+    return {"name": inventory.display_name(user), "kind": inventory.kind(user),
+            "role_label": (p or {}).get("service"), "status": (p or {}).get("status"),
+            "end_date": (p or {}).get("end_date"), "critical": bool(a and a["critical"])}
+
+
+def build_incidents(alerts, actions, by_id, sources, geo):
+    """Regroupe les alertes ÉLEVÉ et CRITIQUE d'une même identité (fenêtre d'une heure) en incidents lisibles."""
+    incidents, last_of = [], {}
+    for a in sorted(alerts, key=lambda x: x["id"]):
+        if a["level"] not in ("ELEVE", "CRITIQUE"):
+            continue
+        cur = last_of.get(a["user"])
+        gap = _secs(cur["last"], a["time"]) if cur else None
+        if cur and gap is not None and 0 <= gap <= 3600:
+            cur["alert_ids"].append(a["id"]); cur["count"] += a.get("count") or 1; cur["last"] = a.get("last") or a["time"]
+            if LEVEL_ORDER.index(a["level"]) > LEVEL_ORDER.index(cur["level"]):
+                cur["level"] = a["level"]
+            continue
+        ev = dict(by_id.get(a.get("event_id")) or {})
+        ev["_country"] = geo(ev.get("sourceIPAddress")) if ev else None
+        who = _who(a["user"])
+        text = narration.describe(a, ev, who)
+        params = ev.get("requestParameters") or {}
+        src, received = sources.get(a.get("event_id"), (None, None))
+        cur = {"id": a["id"], "user": a["user"], "key": a["key"], "level": a["level"], "at": a["time"], "last": a["time"],
+               "created": a.get("created"), "count": a.get("count") or 1, "alert_ids": [a["id"]],
+               "title": text["title"], "reasons": text["reasons"], "who": who,
+               "tech": {"action": ev.get("eventName"), "service": (ev.get("eventSource") or "").split(".")[0],
+                        "bucket": params.get("bucketName"), "object": params.get("key"),
+                        "ip": ev.get("sourceIPAddress"), "country": ev.get("_country"), "region": ev.get("awsRegion"),
+                        "error": ev.get("errorCode"), "why": a["why"], "mitre": a["mitre"], "score": a["score"],
+                        "source": src, "detect_s": _secs(a["time"], a.get("created"))}}
+        incidents.append(cur)
+        last_of[a["user"]] = cur
+    for inc in incidents:
+        mine = [x for x in actions if x["alert"] in inc["alert_ids"]
+                or (x["alert"] is None and x["user"] == inc["user"] and (x["at"] or "") >= (inc["created"] or ""))]
+        mine.sort(key=lambda x: x["id"])
+        done = [x for x in mine if x["status"] == "SUCCESS" and x["action"] in narration.RESPONSE_WORDS]
+        inc["timeline"] = [{"at": x["at"], "action": x["action"], "text": narration.RESPONSE_WORDS[x["action"]],
+                            "manual": x["alert"] is None} for x in done]
+        skipped = [x for x in mine if x["action"] == "SKIPPED"]
+        last = done[-1]["action"] if done else None
+        first_resp = next((x for x in done if x["action"] in ("REVOKED", "CONTAINED")), None)
+        inc["response_s"] = _secs(inc["at"], first_resp["at"]) if first_resp else None
+        if last in FINAL_STATES:
+            inc.update(status="resolved", status_label=FINAL_STATES[last])
+        elif last in DECISION_STATES:
+            label = {"REVOKED": "Accès coupé · en attente de votre décision",
+                     "CONTAINED": "Confinée · en attente de votre décision",
+                     "DRY_RUN": "Simulation · KeyGuard aurait coupé l'accès"}[last]
+            inc.update(status="pending", status_label=label)
+        else:
+            why = skipped[-1]["status"] if skipped else ""
+            inc.update(status="pending", status_label="À examiner" + (" (outil protégé)" if "protégée" in why else
+                                                                     " (frein d'urgence actif)" if "disjoncteur" in why else ""))
+        inc["response"] = last
+    incidents.sort(key=lambda i: (i["status"] != "pending", -i["id"]))
+    return incidents
+
+
+def build_inventory(keys):
+    by_user = {}
+    for k in keys:
+        by_user.setdefault(k["user"], []).append(k)
+
+    def state(user, terminated=False):
+        ks = by_user.get(user, [])
+        resp = storage.response_state(user)
+        last = max((k["last"] for k in ks), default=None)
+        if resp == "REVOKED":
+            lab, tone = "Accès coupé", "bad"
+        elif resp == "CONTAINED":
+            lab, tone = "Confinée", "warn"
+        elif resp == "CONFIRMED":
+            lab, tone = "Clé supprimée", "bad"
+        elif terminated and ks:
+            lab, tone = "Clé à supprimer", "warn"
+        elif any(k["level"] in ("ELEVE", "CRITIQUE") for k in ks):
+            lab, tone = "À examiner", "warn"
+        else:
+            lab, tone = ("Normal", "ok") if ks else ("Aucune activité", "muted")
+        return {"state": lab, "tone": tone, "last": last, "keys": len(ks)}
+
+    people = [{**p, **state(p["user"], p["status"] == "TERMINATED")} for p in inventory.people()]
+    apps = [{**a, **state(a["user"])} for a in inventory.applications()]
+    tools = []
+    for t in inventory.tools():
+        ks = by_user.get(t["user"], [])
+        off = any(k["level"] != "FAIBLE" for k in ks)
+        tools.append({**t, "state": "Comportement inhabituel" if off else ("Habituel" if ks else "Aucune activité"),
+                      "tone": "warn" if off else ("ok" if ks else "muted"), "keys": len(ks),
+                      "last": max((k["last"] for k in ks), default=None)})
+    known = {x["user"] for x in people + apps + tools}
+    unknown = sorted({k["user"] for k in keys if k["user"] and k["user"] not in known})
+    return {"people": people, "applications": apps, "tools": tools, "unknown": unknown}
+
+
+def build_protections(actions, alerts):
+    cb = PROTECTION["circuit_breaker"]
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    in_month = [x for x in actions if (x["at"] or "").startswith(month) and x["status"] == "SUCCESS"]
+    return {
+        "breaker_used": storage.revocations_since(cb["window_minutes"]), "breaker_max": cb["max_revocations"],
+        "breaker_window": cb["window_minutes"],
+        "restored_month": sum(x["action"] == "RESTORED" for x in in_month),
+        "auto_deleted": sum(x["action"] == "CONFIRMED" and x["alert"] is not None for x in actions),
+        "skipped_month": sum(x["action"] == "SKIPPED" and "déjà en cours" in (x["status"] or "")
+                             for x in actions if (x["at"] or "").startswith(month)),
+        "tools": len(inventory.tools()),
+        "critical_apps": sum(a["critical"] for a in inventory.applications()),
+        "tools_off_profile": sum(1 for a in alerts if "off_profile" in json.dumps(a["why"])),
+        "dry_run": current_dry_run(), "access_mode": aws_session.mode(),
+    }
+
+
+def build_summary(incidents, keys, actions):
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    resp = [i["response_s"] for i in incidents if i.get("response_s") is not None and i["response_s"] <= 3600]
+    inv_kinds = [k.get("kind") for k in keys]
+    return {
+        "pending": sum(i["status"] == "pending" for i in incidents),
+        "resolved_month": sum(i["status"] == "resolved" and (i["at"] or "").startswith(month) for i in incidents),
+        "avg_response_s": round(sum(resp) / len(resp)) if resp else None,
+        "keys": len(keys), "people": inv_kinds.count("personne"), "applications": inv_kinds.count("application"),
+        "tools": inv_kinds.count("outil"), "unknown": inv_kinds.count("inconnu"),
     }
 
 

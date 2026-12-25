@@ -1,304 +1,426 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IAM KeyGuard · Console</title>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyGuard</title>
 <style>
-/* VOICE  console de sécurité d'entreprise : sobre, dense, lisible, aucune décoration gratuite
-   IDEA   un poste d'analyste SOC : barre latérale de navigation, une file « à traiter », une fiche par clé
-   PICTURE la file des clés à traiter + la répartition des risques en haut de la vue d'ensemble
-   COLOUR ardoise #0f172a (barre latérale), fond #f4f6f9, accent bleu #2563eb ; rouge/orange/ambre/vert réservés au risque
-   TYPE   pile système (Segoe UI / Inter), chiffres et identifiants en monospace ; LAYOUT barre latérale 232 px + contenu fluide */
-:root{color-scheme:light;--side:#0f172a;--side2:#1e293b;--bg:#f4f6f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--soft:#f1f5f9;
---acc:#2563eb;--acc2:#1d4ed8;--crit:#dc2626;--high:#ea580c;--mod:#d97706;--low:#16a34a;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",Inter,system-ui,sans-serif;display:flex;min-height:100vh}
-button{font:inherit;cursor:pointer}
-a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
-.side{width:232px;flex:none;background:var(--side);color:#cbd5e1;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
-.brand{padding:20px 20px 18px;border-bottom:1px solid var(--side2)}
-.brand b{display:block;color:#fff;font-size:17px;letter-spacing:.01em}.brand span{font-size:12px;color:#94a3b8}
-.logo{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--acc);color:#fff;font-weight:800;margin-right:10px;vertical-align:middle;font-size:15px}
-.nav{padding:12px 10px;display:flex;flex-direction:column;gap:2px}
-.nav button{all:unset;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;color:#cbd5e1;cursor:pointer;font-weight:600}
-.nav button:hover{background:var(--side2);color:#fff}.nav button.on{background:var(--acc);color:#fff}
-.nav button:focus-visible{outline:2px solid #93c5fd}
-.cnt{font-size:11px;background:#334155;color:#e2e8f0;border-radius:99px;padding:1px 8px}.on .cnt{background:#1e40af}
-.cnt.red{background:var(--crit);color:#fff}
-.sfoot{margin-top:auto;padding:14px 18px;border-top:1px solid var(--side2);font-size:12px;color:#94a3b8;line-height:1.7}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
-main{flex:1;display:flex;flex-direction:column}
-.top{background:var(--card);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
-.top h1{margin:0;font-size:20px}.top p{margin:0;color:var(--mut);font-size:12.5px}
-.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;font-weight:600;min-height:36px}
-.btn:hover{background:var(--soft)}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:var(--acc2)}
-.btn.danger{background:var(--crit);border-color:var(--crit);color:#fff}.btn.danger:hover{background:#b91c1c}
-.btn.sm{padding:4px 10px;min-height:30px;font-size:12.5px}.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.banner{margin:16px 28px 0;padding:10px 14px;border-radius:8px;font-size:13px;border:1px solid}
-.banner.warn{background:#fffbeb;border-color:#fde68a;color:#92400e}.banner.info{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
-.view{padding:20px 28px 40px;display:flex;flex-direction:column;gap:18px}
-.grid{display:grid;gap:18px}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}.g2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
-.card h2{margin:0 0 12px;font-size:14.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.card h2 small{font-weight:400;color:var(--mut);font-size:12px}
-.kpi .v{font-size:28px;font-weight:700;line-height:1.1}.kpi .l{color:var(--mut);font-size:12.5px;margin-top:4px}
-.dist{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--soft)}
-.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--mut)}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-th{font-size:11.5px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:var(--soft)}
-tr.click{cursor:pointer}tr.click:hover td{background:#f8fafc}
-.scroll{overflow-x:auto}.mono{font-family:var(--mono);font-size:12.5px}.mut{color:var(--mut)}.num{text-align:right;font-variant-numeric:tabular-nums}
-.badge{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;color:#fff;white-space:nowrap}
-.b-CRITIQUE{background:var(--crit)}.b-ELEVE{background:var(--high)}.b-MODERE{background:var(--mod)}.b-FAIBLE{background:var(--low)}
-.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
-.pill.cut{background:#fef2f2;border-color:#fecaca;color:#991b1b}.pill.contain{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
-.pill.app{background:#eef2ff;border-color:#c7d2fe;color:#3730a3;font-weight:600}
-.mbox input{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-family:var(--mono);margin-top:6px}.pill.ok{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
-.chip{display:inline-block;background:var(--soft);border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:12.5px}
-.chip b{font-weight:600;color:var(--mut);margin-left:4px}
-.sbar{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-left:8px}
-.sbar i{display:block;height:100%}
-.queue li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.queue{list-style:none;margin:0;padding:0}.queue .who{flex:1}.queue .who small{display:block;color:var(--mut)}
-.empty{color:var(--mut);padding:14px 0;text-align:center}
-.filters{display:flex;gap:8px;flex-wrap:wrap}
-.filters input{min-width:280px}
-.filters input,.filters select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;min-height:36px;background:#fff}
-.khead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
-.khead h2{margin:0;font-family:var(--mono);font-size:20px}.khead .meta{color:var(--mut);margin-top:4px}
-.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 0}
-.subtabs button{all:unset;cursor:pointer;padding:9px 14px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent}
-.subtabs button.on{color:var(--acc);border-color:var(--acc)}.subtabs button:focus-visible{outline:2px solid var(--acc)}
-dl.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:7px 12px;margin:0}dl.kv dt{color:var(--mut)}dl.kv dd{margin:0}
-.hb{display:grid;grid-template-columns:120px minmax(0,1fr) 40px;gap:8px;align-items:center;margin:5px 0;font-size:12.5px}
-.hb .t{height:10px;background:var(--soft);border-radius:4px;overflow:hidden}.hb .t i{display:block;height:100%;background:var(--acc)}
-.cols{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:8px}
-.cols div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mut)}
-.cols span{display:block;width:100%;max-width:34px;background:var(--acc);border-radius:4px 4px 0 0}
-.why{margin:4px 0 0;padding-left:18px;color:#334155}.why li{margin:2px 0}
-.alert{border:1px solid var(--line);border-left:4px solid;border-radius:8px;padding:10px 12px;margin-bottom:10px}
-#modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
-#modal.open{display:flex}.mbox{background:#fff;border-radius:12px;max-width:520px;width:100%;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
-.mbox h3{margin:0 0 8px}.mbox ul{padding-left:18px;color:#334155}.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
-#toast{position:fixed;right:20px;bottom:20px;background:var(--side);color:#fff;padding:12px 16px;border-radius:10px;max-width:420px;display:none;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-@media(max-width:1100px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g2,.g3{grid-template-columns:1fr}}
-@media(max-width:760px){body{flex-direction:column}.side{width:auto;height:auto;position:static}.nav{flex-direction:row;flex-wrap:wrap}.sfoot{display:none}
- .g5{grid-template-columns:repeat(2,minmax(0,1fr))}.view,.top{padding-left:14px;padding-right:14px}.banner{margin:12px 14px 0}dl.kv{grid-template-columns:1fr}}
-</style></head><body>
-<aside class="side">
-  <div class="brand"><span class="logo">K</span><b style="display:inline">IAM KeyGuard</b><br><span>Console de détection et de réponse</span></div>
-  <nav class="nav" id="nav"></nav>
-  <div class="sfoot" id="sfoot"></div>
-</aside>
-<main>
-  <header class="top"><div><h1 id="title">Vue d'ensemble</h1><p id="sub"></p></div><div class="tools" id="tools"></div></header>
-  <div id="banners"></div>
-  <section class="view" id="view"></section>
-</main>
-<div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
-<div id="toast" role="status"></div>
+:root{--ink:#0F172A;--mut:#475569;--line:#E2E8F0;--bg:#F4F6F9;--blue:#1D4ED8;--red:#B91C1C;--org:#C2410C;--grn:#166534}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:14.5px}
+a{color:var(--blue)}a:hover{color:#1E3A8A}
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+nav.side{flex:0 0 236px;background:#0F172A;padding:24px 16px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 24px;color:#fff;font-weight:700;font-size:16px}
+.logo{width:32px;height:32px;border-radius:8px;background:#2563EB;display:flex;align-items:center;justify-content:center}
+nav.side a{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:8px;color:#CBD5E1;text-decoration:none;font-weight:500}
+nav.side a:hover,nav.side a.on{background:#1E293B;color:#fff}
+.cnt{background:#DC2626;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px}
+.foot{margin-top:auto;padding:16px 8px 0;border-top:1px solid #1E293B;color:#94A3B8;font-size:12.5px;line-height:1.7}
+main{flex:999 1 560px;min-width:0;padding:32px 40px;display:flex;flex-direction:column;gap:20px;max-width:1140px}
+h1{margin:0;font-size:25px}h2{margin:0 0 12px;font-size:16px}
+.sub{margin:4px 0 0;color:var(--mut)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 24px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.g3{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.g2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.big{font-size:30px;font-weight:700;margin-top:6px}.small{font-size:13px;color:var(--mut)}
+.banner{border-radius:12px;padding:20px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:18px}
+.banner .ic{width:44px;height:44px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;flex:0 0 44px}
+.b-warn{background:#FFF7ED;border:1px solid #FDBA74;color:#7C2D12}.b-warn .ic{background:var(--org)}
+.b-ok{background:#F0FDF4;border:1px solid #BBF7D0;color:#14532D}.b-ok .ic{background:#15803D}
+.b-off{background:#F1F5F9;border:1px solid #CBD5E1;color:#1E293B}.b-off .ic{background:#64748B}
+.b-info{background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;font:inherit;font-weight:600;font-size:14px;border:1px solid #CBD5E1;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.warn{background:var(--org);border-color:var(--org);color:#fff}.btn.danger{color:var(--red);border-color:#FCA5A5}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;white-space:nowrap}
+.t-bad{background:#FEE2E2;color:#991B1B}.t-warn{background:#FFEDD5;color:#9A3412}.t-ok{background:#DCFCE7;color:var(--grn)}
+.t-muted{background:#F1F5F9;color:#334155}.t-crit{background:var(--red);color:#fff}.t-high{background:var(--org);color:#fff}.t-app{background:#EDE9FE;color:#5B21B6}
+.inc{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:10px}
+.inc.p{border-color:#FECACA;background:#FEF2F2}
+.inc .txt{flex:1 1 360px}.inc .ttl{font-weight:600;font-size:15px}
+table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.t th{text-align:left;font-size:12.5px;font-weight:600;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--line);background:#F8FAFC}
+.t td{padding:11px 12px;border-bottom:1px solid #F1F5F9;vertical-align:middle}
+.t tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}
+.hd{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.hd h2{margin:0}
+ol.tl,ul.rs{margin:0;padding-left:20px;line-height:1.6;display:flex;flex-direction:column;gap:9px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.kv div span{display:block;color:var(--mut);font-size:13px}
+details.card summary{cursor:pointer;font-weight:600;color:#334155}
+code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.step{display:flex;gap:16px;align-items:flex-start}
+.num{flex:0 0 32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+input[type=text],input[type=date],select,textarea{width:100%;min-height:44px;border:1px solid #CBD5E1;border-radius:8px;padding:0 12px;font:inherit;background:#fff}
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:end}
+.seg{display:inline-flex;border:1px solid #CBD5E1;border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 18px;border:0;background:#fff;font:inherit;font-weight:600;cursor:pointer;color:#334155}
+.seg button.on{background:var(--blue);color:#fff}
+.bar{height:6px;background:#E2E8F0;border-radius:3px;margin-top:8px}.bar i{display:block;height:6px;background:var(--blue);border-radius:3px}
+.pc{display:flex;flex-direction:column;gap:8px}.pc .live{margin-top:auto;font-size:13.5px;background:#F8FAFC;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.chips span{display:inline-block;background:#F1F5F9;border-radius:6px;padding:3px 8px;margin:0 6px 6px 0;font-size:13px}
+.chips b{margin-left:6px;color:var(--mut);font-weight:600}
+#toast{position:fixed;right:20px;bottom:20px;max-width:480px;background:var(--ink);color:#fff;padding:14px 18px;border-radius:10px;display:none;line-height:1.5;z-index:20}
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+#modal .box{background:#fff;border-radius:14px;max-width:560px;width:100%;padding:24px;display:flex;flex-direction:column;gap:14px}
+.empty{color:var(--mut);padding:8px 0}
+@media (max-width:760px){main{padding:20px}nav.side{flex-basis:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="nav" aria-label="Navigation principale"></nav>
+  <main id="main"></main>
+</div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
 let S = /*__STATE__*/null;
 const LIVE = /*__LIVE__*/false, TOKEN = /*__TOKEN__*/"";
-const LV = ["FAIBLE","MODERE","ELEVE","CRITIQUE"], LABEL = {FAIBLE:"Faible",MODERE:"Modéré",ELEVE:"Élevé",CRITIQUE:"Critique"};
-const COL = {FAIBLE:"var(--low)",MODERE:"var(--mod)",ELEVE:"var(--high)",CRITIQUE:"var(--crit)"};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const $ = id => document.getElementById(id);
-const badge = l => `<span class="badge b-${esc(l)}">${esc(LABEL[l]||l)}</span>`;
-const chips = a => (a && a.length) ? a.map(([k,v]) => `<span class="chip">${esc(k)}<b>${esc(v)}</b></span>`).join("") : '<span class="mut">aucun</span>';
-const t16 = s => esc((s||"").replace("T"," ").replace("Z","").slice(0,16));
-const keyOf = k => S.keys.find(x => x.key === k);
-const alertOf = id => S.alerts.find(a => a.id === id);
-const TABS = [["vue","Vue d'ensemble"],["cles","Clés d'accès"],["alertes","Alertes"],["journal","Journal des actions"]];
-let subtab = "vue";
-
-function actBtns(k, sm){
-  const c = sm ? " sm" : "";
-  if (!LIVE) return "";
-  if (k.protected) return `<span class="pill">Protégée</span>`;
-  if (k.response === "CONFIRMED") return `<span class="pill cut">Clé supprimée</span>`;
-  if (k.response === "REVOKED" || k.response === "CONTAINED")
-    return `<button class="btn${c}" data-act="restore" data-key="${esc(k.key)}">Restaurer</button><button class="btn danger${c}" data-act="confirm" data-key="${esc(k.key)}">Confirmer la compromission</button>`;
-  return k.critical_app
-    ? `<button class="btn pri${c}" data-act="contain" data-key="${esc(k.key)}">Confiner</button><button class="btn danger${c}" data-act="revoke" data-key="${esc(k.key)}">Révoquer</button>`
-    : `<button class="btn danger${c}" data-act="revoke" data-key="${esc(k.key)}">Révoquer</button>`;
+const LEVEL = {CRITIQUE:["Critique","t-crit"],ELEVE:["Élevé","t-high"],MODERE:["Modéré","t-warn"],FAIBLE:["Faible","t-ok"]};
+const lvl = l => `<span class="pill ${(LEVEL[l]||["","t-muted"])[1]}">${esc((LEVEL[l]||[l])[0])}</span>`;
+const tone = (t, txt) => `<span class="pill t-${esc(t)}">${esc(txt)}</span>`;
+const ACT_FR = {REVOKED:"Accès coupé",CONTAINED:"Confinement",RESTORED:"Accès rétabli",CONFIRMED:"Clé supprimée",ACKNOWLEDGED:"Décision enregistrée",DRY_RUN:"Simulation",SKIPPED:"Aucune action"};
+const MONTHS = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+function when(iso, withTime = true){
+  if (!iso) return "—";
+  const d = new Date(iso), now = new Date();
+  if (isNaN(d)) return esc(iso);
+  const hm = d.toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((today - day) / 864e5);
+  const label = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Hier" : `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return withTime ? `${label}, ${hm}` : label;
 }
-const appTag = k => k.critical_app ? ` <span class="pill app" title="${esc(k.critical_app.application||"")}">Application critique</span>` : "";
-function statePill(k){
-  const cls = k.response === "CONTAINED" ? "contain" : k.quarantined || k.iam_status === "Inactive" ? "cut" : k.iam_status === "Active" ? "ok" : "";
-  return `<span class="pill ${cls}">${esc(k.state)}</span>`;
-}
-function scoreBar(k){ return `<span class="num">${esc(k.score)}</span><span class="sbar"><i style="width:${Math.min(100,k.score)}%;background:${COL[k.level]}"></i></span>`; }
+const secs = s => s == null ? "—" : s < 120 ? `${s} s` : s < 7200 ? `${Math.round(s / 60)} min` : "plus de 2 h";
+const dfr = s => (s && s.length >= 10) ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}` : (s || "");
+const keyOfUser = u => (S.keys.find(k => k.user === u) || {}).key;
 
-function chrome(route){
-  const crit = S.keys.filter(k => k.level === "CRITIQUE" && !k.quarantined).length;
-  const counts = {vue:"", cles:S.keys.length, alertes:S.alerts.length, journal:S.actions.length};
-  $("nav").innerHTML = TABS.map(([id,l]) => `<button data-tab="${id}" class="${route===id||(route==="cle"&&id==="cles")?"on":""}">${l}${
-    id==="vue" ? (crit?`<span class="cnt red">${crit}</span>`:"") : `<span class="cnt">${counts[id]}</span>`}</button>`).join("");
-  $("sfoot").innerHTML = `<div><span class="dot" style="background:${S.dry_run?"#f59e0b":"#22c55e"}"></span>${S.dry_run?"Mode simulation":"Réponse active"}</div>
-    <div><span class="dot" style="background:${S.iam_error?"#94a3b8":"#22c55e"}"></span>${S.iam_error?"IAM non lu":"IAM connecté"}</div>
-    <div>${esc(S.events_total)} événements analysés</div><div>Mis à jour ${esc(S.generated)}</div>`;
-  $("tools").innerHTML = LIVE
-    ? `<button class="btn" id="refresh">Actualiser</button><button class="btn pri" id="scan">Lancer une analyse</button>`
-    : `<span class="pill">Instantané en lecture seule</span>`;
-  let b = "";
-  if (!LIVE) b += `<div class="banner info">Instantané hors ligne : les actions sont désactivées. Pour piloter la réponse, lancez <b class="mono">python server.py</b> puis ouvrez la console.</div>`;
-  else if (S.dry_run) b += `<div class="banner warn">Mode simulation (dry_run) : les révocations sont journalisées mais rien n'est modifié dans AWS. Passez <span class="mono">dry_run: false</span> dans settings.yaml pour agir réellement.</div>`;
-  if (S.iam_error) b += `<div class="banner warn">${esc(S.iam_error)} : l'état réel des clés et les droits ne sont pas affichés.</div>`;
-  $("banners").innerHTML = b;
+function route(){ const h = location.hash.slice(1) || "situation"; const [p, ...a] = h.split("/"); return {p, arg: decodeURIComponent(a.join("/"))}; }
+
+function nav(){
+  const r = route().p, pend = S.summary.pending, c = S.connection, mode = S.access_mode;
+  const items = [["situation","Situation"],["incidents","Incidents"],["inventaire","Personnes et applications"],["protections","Protections"],["parametres","Paramètres"],["journal","Journal"]];
+  const on = p => (r === p || (p === "incidents" && r === "incident") || (p === "inventaire" && r === "cle")) ? ' class="on" aria-current="page"' : "";
+  const st = mode === "roles" ? `<span style="color:#4ADE80">●</span> Compte ${esc(c.account_id)} connecté`
+           : mode === "disconnected" ? `<span style="color:#94A3B8">●</span> Compte déconnecté`
+           : mode === "legacy" ? `<span style="color:#FBBF24">●</span> Connexion par profils locaux` : `<span style="color:#F87171">●</span> Aucun compte connecté`;
+  $("nav").innerHTML = `<div class="brand"><div class="logo" aria-hidden="true">K</div>KeyGuard</div>` +
+    items.map(([p, l]) => `<a href="#${p}"${on(p)}>${l}${p === "incidents" && pend ? `<span class="cnt">${pend}</span>` : ""}</a>`).join("") +
+    `<div class="foot">${st}<br>${S.dry_run ? "Mode simulation" : "Réponse automatique activée"}${LIVE ? "" : "<br>Instantané en lecture seule"}<br>Mis à jour ${esc(S.generated)}</div>`;
 }
 
-function overview(){
-  const by = l => S.keys.filter(k => k.level === l).length, n = S.keys.length || 1;
-  const cut = S.keys.filter(k => k.quarantined).length;
-  const todo = S.keys.filter(k => (k.level === "CRITIQUE" || k.level === "ELEVE") && !k.quarantined);
-  const quarantine = S.keys.filter(k => k.response === "REVOKED" || k.response === "CONTAINED");
-  const kpi = (v,l,c) => `<div class="card kpi"><div class="v" style="color:${c||"var(--ink)"}">${esc(v)}</div><div class="l">${l}</div></div>`;
-  return `
-  <div class="grid g5">${kpi(S.keys.length,"Clés surveillées")}${kpi(by("CRITIQUE"),"Clés critiques","var(--crit)")}${kpi(todo.length,"À traiter","var(--high)")}${kpi(cut,"Réponses appliquées")}${kpi(S.alerts.length,"Alertes au total")}</div>
-  <div class="card"><h2>Répartition du risque <small>${esc(S.keys.length)} clé(s) longue durée</small></h2>
-    <div class="dist">${[...LV].reverse().map(l => `<span title="${LABEL[l]}" style="width:${by(l)/n*100}%;background:${COL[l]}"></span>`).join("")}</div>
-    <div class="legend">${[...LV].reverse().map(l => `<span><span class="dot" style="background:${COL[l]}"></span>${LABEL[l]} : <b>${by(l)}</b></span>`).join("")}</div></div>
-  <div class="grid g2">
-    <div class="card"><h2>À traiter maintenant <small>critique ou élevé, accès encore ouvert</small></h2>
-      <ul class="queue">${todo.length ? todo.map(k => { const a = alertOf(k.alerts[0]); return `<li>${badge(k.level)}
-        <div class="who"><a href="#cle-${esc(k.key)}" class="mono">${esc(k.key)}</a> · <b>${esc(k.user)}</b>${appTag(k)}<small>${esc(a ? a.why[0] : "score " + k.score)}</small></div>
-        <button class="btn sm" data-go="${esc(k.key)}">Examiner</button>${actBtns(k,true)}</li>`; }).join("") : '<li class="empty">Rien à traiter : aucune clé critique ouverte.</li>'}</ul></div>
-    <div class="card"><h2>Dernières alertes <a href="#alertes" class="mut" style="font-size:12px">tout voir</a></h2>
-      <ul class="queue">${S.alerts.slice(0,6).map(a => `<li>${badge(a.level)}<div class="who"><b>${esc(a.user)}</b> <span class="mono mut">${esc(a.key)}</span><small>${esc(a.details)}</small></div><span class="mut mono">${t16(a.time)}</span></li>`).join("") || '<li class="empty">Aucune alerte.</li>'}</ul></div>
-  </div>
-  <div class="card"><h2>Réponses en cours <small>clés révoquées ou confinées, en attente de revue humaine</small></h2>
-    ${quarantine.length ? `<div class="scroll"><table><tr><th>Clé</th><th>Utilisateur</th><th>Niveau</th><th>État</th><th></th></tr>${quarantine.map(k => `<tr><td class="mono"><a href="#cle-${esc(k.key)}">${esc(k.key)}</a></td><td>${esc(k.user)}${appTag(k)}</td><td>${badge(k.level)}</td><td>${statePill(k)}</td><td class="num">${actBtns(k,true)}</td></tr>`).join("")}</table></div>` : '<div class="empty">Aucune réponse en cours.</div>'}</div>`;
+/* ---------- 1. Situation ---------- */
+function incCard(i){
+  return `<div class="inc${i.status === "pending" ? " p" : ""}">${lvl(i.level)}
+    <div class="txt"><div class="ttl">${esc(i.title)}</div><div class="small" style="margin-top:3px">${esc(i.status_label)} · ${when(i.at)}${i.count > 1 ? ` · ${i.count} événements` : ""}</div></div>
+    <a class="btn ${i.status === "pending" ? "dark" : ""}" href="#incident/${i.id}">${i.status === "pending" ? "Examiner" : "Voir"}</a></div>`;
 }
-
-function keysTab(){
-  return `<div class="card"><h2>Clés d'accès <div class="filters"><input id="q" placeholder="Rechercher une clé ou un utilisateur" aria-label="Rechercher"><select id="lvf" aria-label="Niveau"><option value="">Tous les niveaux</option>${[...LV].reverse().map(l=>`<option value="${l}">${LABEL[l]}</option>`).join("")}</select></div></h2>
-   <div class="scroll"><table id="ktab"><thead><tr><th>Clé</th><th>Utilisateur</th><th>Rôle / statut RH</th><th>Niveau</th><th class="num">Score</th><th>Dernière activité</th><th>État</th><th></th></tr></thead><tbody></tbody></table></div></div>
-   <div class="card"><h2>Sessions temporaires <small>console et rôles assumés : comptées pour information, non révocables</small></h2>
-   <div class="scroll"><table><tr><th>Type</th><th>Session</th><th class="num">Actions</th></tr>${S.temp.map(t=>`<tr><td>${esc(t.type)}</td><td class="mono">${esc(t.session)}</td><td class="num">${esc(t.count)}</td></tr>`).join("")||'<tr><td colspan="3" class="empty">aucune</td></tr>'}</table></div></div>`;
-}
-function fillKeys(){
-  const q = ($("q").value||"").toLowerCase(), lv = $("lvf").value;
-  const rows = S.keys.filter(k => (!lv || k.level === lv) && (!q || (k.key+" "+k.user).toLowerCase().includes(q)));
-  $("ktab").querySelector("tbody").innerHTML = rows.map(k => `<tr class="click" data-go="${esc(k.key)}"><td class="mono">${esc(k.key)}</td><td><b>${esc(k.user)}</b>${appTag(k)}</td>
-    <td>${esc(k.role||"?")} · ${esc(k.hr_status||"inconnu")}</td><td>${badge(k.level)}</td><td class="num">${scoreBar(k)}</td><td class="mono mut">${t16(k.last)}</td><td>${statePill(k)}</td><td class="num">${actBtns(k,true)}</td></tr>`).join("")
-    || '<tr><td colspan="8" class="empty">Aucune clé ne correspond.</td></tr>';
-}
-
-function hbars(list){ const m = Math.max(1, ...list.map(x=>x[1])); return list.length ? list.map(([k,v]) => `<div class="hb"><span class="mono" title="${esc(k)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><span class="t"><i style="width:${v/m*100}%"></i></span><span class="num">${esc(v)}</span></div>`).join("") : '<div class="mut">aucune</div>'; }
-function keyTab(k){
-  const tabs = [["vue","Identité et usage"],["impact","Impact"],["risque",`Risque (${k.alerts.length})`],["chrono","Chronologie"]];
-  let body = "";
-  if (subtab === "vue") {
-    const m = Math.max(1, ...k.days.map(d=>d[1]));
-    body = `<div class="grid g3">
-      <div class="card"><h2>Identité</h2><dl class="kv"><dt>Utilisateur</dt><dd><b>${esc(k.user)}</b></dd><dt>Rôle métier</dt><dd>${esc(k.role||"inconnu")}</dd>
-        <dt>Statut RH</dt><dd>${esc(k.hr_status||"inconnu")}${k.end_date?` · fin ${esc(k.end_date)}`:""}</dd><dt>État de la clé</dt><dd>${statePill(k)}</dd><dt>Protection</dt><dd>${k.protected?"identité protégée":"non"}</dd>
-        ${k.critical_app?`<dt>Application</dt><dd>${esc(k.critical_app.application||"")}</dd><dt>Réponse prévue</dt><dd>confinement ciblé (IP autorisées : ${esc((k.critical_app.allowed_ips||[]).join(", ")||"aucune")})</dd>`:""}</dl></div>
-      <div class="card"><h2>Où</h2><dl class="kv"><dt>Pays</dt><dd>${chips(k.countries)}</dd><dt>Adresses IP</dt><dd>${chips(k.ips)}</dd><dt>Régions AWS</dt><dd>${chips(k.regions)}</dd>
-        <dt>Première activité</dt><dd class="mono">${t16(k.first)}</dd><dt>Dernière activité</dt><dd class="mono">${t16(k.last)}</dd></dl></div>
-      <div class="card"><h2>Comment <small>${esc(k.count)} actions · ${esc(k.writes)} écritures · ${esc(k.errors)} refusées</small></h2>
-        <div class="mut" style="font-size:12px">Services</div>${hbars(k.services)}<div class="mut" style="font-size:12px;margin-top:8px">Actions</div>${hbars(k.actions.slice(0,6))}</div>
+function pSituation(){
+  const s = S.summary, pend = S.incidents.filter(i => i.status === "pending"), done = S.incidents.filter(i => i.status === "resolved");
+  let banner;
+  if (S.access_mode === "disconnected")
+    banner = `<section class="banner b-off"><div class="ic" aria-hidden="true">‖</div><div style="flex:1 1 360px"><div style="font-size:19px;font-weight:700">Surveillance arrêtée</div><div>Le compte AWS a été déconnecté. KeyGuard ne lit et ne modifie plus rien.</div></div><a class="btn dark" href="#parametres">Reconnecter un compte</a></section>`;
+  else if (pend.length)
+    banner = `<section class="banner b-warn"><div class="ic" aria-hidden="true">!</div><div style="flex:1 1 360px"><div style="font-size:19px;font-weight:700">${pend.length === 1 ? "Une décision vous attend" : pend.length + " décisions vous attendent"}</div><div>${esc(pend[0].status_label)}. Vérifiez ce qui s'est passé, puis décidez.</div></div><a class="btn warn" href="#incident/${pend[0].id}">Voir l'incident</a></section>`;
+  else
+    banner = `<section class="banner b-ok"><div class="ic" aria-hidden="true">✓</div><div style="flex:1 1 360px"><div style="font-size:19px;font-weight:700">Tout va bien</div><div>Aucun incident en attente. KeyGuard surveille ${s.keys} clé(s) d'accès.</div></div></section>`;
+  const notes = [];
+  if (S.dry_run) notes.push(`<b>Mode simulation :</b> KeyGuard signale ce qu'il ferait, sans rien couper. <a href="#protections">Changer de mode</a>`);
+  if (S.access_mode === "legacy") notes.push(`<b>Connexion par profils locaux</b> (clés stockées sur ce poste). <a href="#parametres">Connecter le compte par rôle</a> pour ne plus utiliser de clés.`);
+  if (S.access_mode === "none") notes.push(`<b>Aucun compte AWS connecté.</b> <a href="#parametres">Connecter un compte</a>`);
+  if (S.inventory.unknown.length) notes.push(`<b>${S.inventory.unknown.length} identité(s) non répertoriée(s)</b> (${esc(S.inventory.unknown.slice(0,4).join(", "))}) : sans service ni statut, KeyGuard les juge moins bien. <a href="#parametres">Les ajouter</a>`);
+  return `<div><h1>Situation</h1><p class="sub">${S.events_total} événements analysés · ${s.keys} clé(s) d'accès surveillées</p></div>${banner}
+    ${notes.map(n => `<div class="banner b-info" style="padding:12px 18px;display:block">${n}</div>`).join("")}
+    <div class="grid">
+      <div class="card"><div class="small">En attente de votre décision</div><div class="big" style="color:${s.pending ? "var(--org)" : "inherit"}">${s.pending}</div><div class="small">incident(s)</div></div>
+      <div class="card"><div class="small">Incidents réglés ce mois</div><div class="big">${s.resolved_month}</div><div class="small">réponse moyenne : ${secs(s.avg_response_s)}</div></div>
+      <div class="card"><div class="small">Clés surveillées</div><div class="big">${s.keys}</div><div class="small">${s.people} personne(s) · ${s.applications} application(s) · ${s.tools} outil(s)${s.unknown ? ` · ${s.unknown} non répertoriée(s)` : ""}</div></div>
     </div>
-    <div class="card"><h2>Activité par jour <small>14 derniers jours actifs</small></h2><div class="cols">${k.days.map(([d,n]) => `<div><b style="color:var(--ink)">${esc(n)}</b><span style="height:${n/m*90}px"></span>${esc(d.slice(5))}</div>`).join("") || '<div class="empty">aucune activité</div>'}</div></div>`;
-  } else if (subtab === "impact") {
-    const r = k.rights;
-    body = `<div class="grid g2"><div class="card"><h2>Ressources touchées</h2><dl class="kv">
-      <dt>Compartiments S3</dt><dd>${chips(k.buckets)}</dd><dt>Instances lancées</dt><dd>${chips(k.instances)}</dd>
-      <dt>Clés créées</dt><dd>${k.keys_created.length ? k.keys_created.map(c=>`<span class="chip mono">${esc(c.key)} → ${esc(c.for)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd>
-      <dt>Utilisateurs créés</dt><dd>${k.users_created.length ? k.users_created.map(u=>`<span class="chip">${esc(u)}</span>`).join("") : '<span class="mut">aucun</span>'}</dd>
-      <dt>Politiques modifiées</dt><dd>${k.policies_changed.length ? k.policies_changed.map(u=>`<span class="chip">${esc(u)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd></dl></div>
-      ${k.critical_app?`<div class="card"><h2>Plan de continuité <small>application critique</small></h2><dl class="kv"><dt>Application</dt><dd>${esc(k.critical_app.application||"")}</dd><dt>IP autorisées</dt><dd class="mono">${esc((k.critical_app.allowed_ips||[]).join(", "))}</dd><dt>Runbook de rotation</dt><dd>${esc(k.critical_app.runbook||"non renseigné")}</dd></dl></div>`:""}
-      <div class="card"><h2>Droits de la clé <small>ce qu'elle pourrait toucher</small></h2>${r.attached === null ? `<div class="mut">${esc(r.error||"non lu")}</div>` :
-        `<dl class="kv"><dt>Politiques attachées</dt><dd>${r.attached.length ? r.attached.map(p=>`<span class="chip">${esc(p)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd>
-        <dt>Politiques inline</dt><dd>${r.inline.length ? r.inline.map(p=>`<span class="chip">${esc(p)}</span>`).join("") : '<span class="mut">aucune</span>'}</dd></dl>
-        ${(r.attached.some(p=>/Administrator|FullAccess/i.test(p))) ? '<div class="banner warn" style="margin:12px 0 0">Droits très larges : une fuite de cette clé exposerait tout le compte.</div>' : ""}`}</div></div>`;
-  } else if (subtab === "risque") {
-    body = `<div class="card"><h2>Alertes de cette clé</h2>${k.alerts.map(alertOf).filter(Boolean).map(a => `<div class="alert" style="border-left-color:${COL[a.level]}">
-      <div>${badge(a.level)} <b>#${esc(a.id)}</b> <span class="mono mut">${t16(a.time)}</span> · ${esc(a.details)}${occ(a)}</div>
-      <ul class="why">${a.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>${a.mitre?`<div class="mut" style="font-size:12.5px;margin-top:4px">MITRE ATT&amp;CK : ${esc(a.mitre)}</div>`:""}</div>`).join("") || '<div class="empty">Aucune alerte pour cette clé.</div>'}</div>
-      <div class="card"><h2>Réponses appliquées</h2>${S.actions.filter(x=>x.user===k.user).map(x=>`<div class="queue"><li><span class="pill">${esc(x.action)}</span><div class="who">${esc(x.status)}<small>${t16(x.at)}</small></div></li></div>`).join("") || '<div class="empty">Aucune action.</div>'}</div>`;
-  } else {
-    body = `<div class="card"><h2>Chronologie <small>40 dernières actions</small></h2><div class="scroll"><table><tr><th>Heure (UTC)</th><th>Action</th><th>Service</th><th>IP</th><th>Région</th><th>Erreur</th></tr>
-      ${k.timeline.map(e=>`<tr><td class="mono">${t16(e.t)}</td><td><b>${esc(e.a)}</b></td><td>${esc(e.s)}</td><td class="mono">${esc(e.ip)}</td><td>${esc(e.r)}</td><td>${e.e?`<span class="pill cut">${esc(e.e)}</span>`:""}</td></tr>`).join("")}</table></div></div>`;
-  }
-  return `<div class="card"><div class="khead"><div><a href="#cles" class="mut">← Toutes les clés</a><h2 style="margin-top:6px">${esc(k.key)}</h2>
-      <div class="meta">${esc(k.user)} · ${esc(k.role||"?")} · ${esc(k.hr_status||"inconnu")}${appTag(k)}</div></div>
-      <div class="tools">${badge(k.level)}<span class="pill">score ${esc(k.score)}</span>${statePill(k)}${actBtns(k,false)}</div></div>
-    <div class="subtabs">${tabs.map(([id,l])=>`<button data-sub="${id}" class="${subtab===id?"on":""}">${l}</button>`).join("")}</div></div>${body}`;
+    <section class="card"><h2>À traiter</h2><div style="display:flex;flex-direction:column;gap:10px">${pend.slice(0,5).map(incCard).join("") || '<div class="empty">Rien à traiter.</div>'}</div></section>
+    <div class="g2">
+      <section class="card"><h2>Récemment réglé</h2>${done.slice(0,3).map(i => `<div style="padding:9px 0;border-bottom:1px solid #F1F5F9"><a href="#incident/${i.id}" style="color:inherit;text-decoration:none"><b>${esc(i.who.name)}</b> : ${esc(i.status_label.toLowerCase())}</a><div class="small">${when(i.at)}</div></div>`).join("") || '<div class="empty">Aucun incident réglé.</div>'}</section>
+      <section class="card"><h2>Protections</h2><div style="line-height:1.9">
+        <div><span style="color:#15803D">✓</span> Aucune clé n'est supprimée sans vous</div>
+        <div><span style="color:#15803D">✓</span> ${S.protections.breaker_used} coupure(s) sur ${S.protections.breaker_max} autorisées en ${S.protections.breaker_window} min</div>
+        <div><span style="color:#15803D">✓</span> ${S.protections.tools} outil(s) KeyGuard protégé(s)</div></div>
+        <a href="#protections" style="font-weight:600">Voir le détail des protections</a></section>
+    </div>`;
 }
 
-// Alerte regroupée (anti-bruit) : "x12 occurrences, dernière à 02:57"
-const occ = a => a.count > 1 ? `<br><span class="pill">x${esc(a.count)} occurrences</span> <span class="mut">dernière ${t16(a.last)}</span>` : "";
-function alertsTab(){
-  return `<div class="card"><h2>Alertes <div class="filters"><select id="alf" aria-label="Niveau"><option value="">Tous les niveaux</option>${[...LV].reverse().map(l=>`<option value="${l}">${LABEL[l]}</option>`).join("")}</select></div></h2>
-  <div class="scroll"><table id="atab"><thead><tr><th>#</th><th>Heure (UTC)</th><th>Utilisateur / clé</th><th>Niveau</th><th>Pourquoi ce niveau</th><th>MITRE ATT&amp;CK</th><th>Détails</th></tr></thead><tbody></tbody></table></div></div>`;
+/* ---------- 2. Incidents ---------- */
+let incFilter = "pending";
+function pIncidents(){
+  const list = S.incidents.filter(i => incFilter === "all" || i.status === incFilter);
+  const b = (f, l) => `<button type="button" class="${incFilter === f ? "on" : ""}" data-filter="${f}">${l}</button>`;
+  return `<div><h1>Incidents</h1><p class="sub">Un incident regroupe les alertes d'une même personne ou application sur une heure.</p></div>
+    <div class="seg" role="group" aria-label="Filtrer">${b("pending","En attente")}${b("resolved","Réglés")}${b("all","Tous")}</div>
+    <div style="display:flex;flex-direction:column;gap:10px">${list.map(incCard).join("") || '<div class="card empty">Aucun incident.</div>'}</div>`;
 }
-function fillAlerts(){
-  const lv = $("alf").value;
-  $("atab").querySelector("tbody").innerHTML = S.alerts.filter(a => !lv || a.level === lv).map(a => `<tr class="click" data-go="${esc(a.key)}"><td>${esc(a.id)}</td><td class="mono">${t16(a.time)}</td>
-    <td><b>${esc(a.user)}</b><br><span class="mono mut">${esc(a.key)}</span></td><td>${badge(a.level)}<br><span class="mut">score ${esc(a.score)}</span></td>
-    <td><ul class="why" style="margin:0">${a.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></td><td>${esc(a.mitre)}</td><td>${esc(a.details)}${occ(a)}</td></tr>`).join("")
-    || '<tr><td colspan="7" class="empty">Aucune alerte.</td></tr>';
+function decision(i){
+  if (!LIVE) return "";
+  if (i.status !== "pending") return `<section class="card"><h2>Décision</h2><div>${tone("ok", i.status_label)}</div></section>`;
+  const r = i.response, u = esc(i.user), k = esc(i.key || keyOfUser(i.user) || "");
+  let btns;
+  if (r === "REVOKED") btns = `<button class="btn pri" data-act="restore" data-user="${u}">C'était légitime : rétablir l'accès</button>
+      <button class="btn dark" data-act="ack" data-user="${u}" data-alert="${i.id}">Ce n'était pas légitime : garder l'accès coupé</button>
+      <button class="btn danger" data-act="confirm" data-key="${k}">Supprimer la clé définitivement…</button>`;
+  else if (r === "CONTAINED") btns = `<button class="btn pri" data-act="restore" data-user="${u}">C'était légitime : lever le confinement</button>
+      <button class="btn dark" data-act="ack" data-user="${u}" data-alert="${i.id}">Garder l'application confinée</button>
+      <button class="btn danger" data-act="confirm" data-key="${k}">Supprimer la clé définitivement…</button>`;
+  else if (i.who.kind === "outil") btns = `<button class="btn dark" data-act="ack" data-user="${u}" data-alert="${i.id}">Marquer comme examiné</button>`;
+  else btns = `<button class="btn warn" data-act="${i.who.critical ? "contain" : "revoke"}" data-key="${k}">${i.who.critical ? "Confiner l'application maintenant" : "Couper l'accès maintenant"}</button>
+      <button class="btn" data-act="ack" data-user="${u}" data-alert="${i.id}">Ce n'est pas un problème : classer</button>`;
+  const hint = i.who.kind === "outil" ? "C'est un outil KeyGuard : il n'est jamais coupé automatiquement. Vérifiez qui utilise sa clé." :
+               i.who.kind === "personne" ? `Vérifiez avec le responsable de ${esc(i.who.name)} avant de choisir.` : "Vérifiez avec le responsable de l'application avant de choisir.";
+  return `<section class="card" style="border:2px solid var(--blue)"><h2 style="margin-bottom:4px">Votre décision</h2><p class="small" style="margin:0 0 14px">${hint}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">${btns}</div>
+    ${r === "REVOKED" || r === "CONTAINED" ? '<p class="small" style="margin:12px 0 0">La suppression est irréversible : elle demande de retaper l\'identifiant de la clé.</p>' : ""}</section>`;
 }
-function journalTab(){
-  const det = d => { try { const o = JSON.parse(d||"{}"); if (o.deleted) return "supprimées : " + (o.deleted.map(esc).join(", ") || "aucune");
-    return o.users ? Object.entries(o.users).map(([u,ks])=>`${esc(u)} : ${ks.filter(x=>x.status==="Active").map(x=>esc(x.id)).join(", ")||"aucune clé active"}`).join("<br>") : esc(o.reason||""); } catch(e){ return esc(d); } };
-  return `<div class="card"><h2>Journal des actions <small>trace d'audit de chaque réponse, automatique ou manuelle</small></h2><div class="scroll"><table><tr><th>#</th><th>Date (UTC)</th><th>Utilisateur</th><th>Action</th><th>Statut</th><th>Alerte</th><th>Clés concernées</th></tr>
-  ${S.actions.map(x=>`<tr><td>${esc(x.id)}</td><td class="mono">${t16(x.at)}</td><td><b>${esc(x.user)}</b></td><td><span class="pill ${x.action==="REVOKED"||x.action==="CONFIRMED"?"cut":x.action==="CONTAINED"?"contain":x.action==="RESTORED"?"ok":""}">${esc(x.action)}</span></td><td>${esc(x.status)}</td><td>${x.alert?"#"+esc(x.alert):"manuelle"}</td><td class="mono">${det(x.details)}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">Aucune action.</td></tr>'}</table></div></div>`;
+function pIncident(id){
+  const i = S.incidents.find(x => String(x.id) === id);
+  if (!i) return `<a href="#incidents">← Incidents</a><div class="card">Incident introuvable.</div>`;
+  const t = i.tech, toneSt = i.status === "pending" ? "warn" : "ok";
+  const steps = [`<li><b>${when(i.at)}</b> : ${esc(i.title)}.</li>`];
+  if (t.detect_s != null && t.detect_s <= 3600) steps.push(`<li><b>${secs(t.detect_s)} plus tard</b> : KeyGuard l'a repéré comme inhabituel.</li>`);
+  else if (i.created) steps.push(`<li><b>${when(i.created)}</b> : KeyGuard l'a repéré comme inhabituel (analyse de l'historique).</li>`);
+  i.timeline.forEach(x => steps.push(`<li><b>${when(x.at)}</b> : ${esc(x.text)}${x.manual ? " (décision manuelle)" : ""}</li>`));
+  if (i.count > 1) steps.push(`<li>${i.count} événements au total dans cet incident${i.response ? ", les tentatives suivantes ayant été notées sans nouvelle action" : ""}.</li>`);
+  const did = i.timeline.length ? i.timeline.map(x => `<div>${esc(x.text)}</div>`).join("") :
+    `<div>${i.who.kind === "outil" ? "Rien : un outil KeyGuard n'est jamais coupé automatiquement." : i.level === "CRITIQUE" ? "Rien pour l'instant (frein d'urgence ou mode simulation)." : "Rien : ce niveau d'alerte demande seulement votre examen."}</div>`;
+  return `<a href="#incidents" style="text-decoration:none">← Tous les incidents</a>
+    <div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">${lvl(i.level)}${tone(toneSt, i.status_label)}${tone("muted", when(i.at))}</div>
+    <h1 style="line-height:1.3">${esc(i.title)}</h1></div>
+    <div class="g2">
+      <section class="card"><h2>Ce qui s'est passé</h2><ol class="tl">${steps.join("")}</ol></section>
+      <section class="card"><h2>Pourquoi c'est inhabituel</h2><ul class="rs">${i.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul></section>
+    </div>
+    <section class="card"><h2>Ce que KeyGuard a fait</h2><div style="line-height:1.7">${did}</div>${i.response_s != null && i.response_s <= 3600 ? `<div class="small" style="margin-top:8px">Réponse ${secs(i.response_s)} après l'action.</div>` : ""}</section>
+    ${decision(i)}
+    <details class="card"><summary>Détail technique (pour l'analyste)</summary>
+      <div class="kv" style="margin-top:14px">
+        <div><span>Action AWS</span><code>${esc(t.action)}</code> (${esc(t.service)})</div>
+        <div><span>Clé</span><code>${esc(i.key)}</code></div>
+        ${t.bucket ? `<div><span>Bucket / objet</span><code>${esc(t.bucket)}${t.object ? "/" + esc(t.object) : ""}</code></div>` : ""}
+        <div><span>Adresse IP</span>${esc(t.ip)} ${t.country ? "(" + esc(t.country) + ")" : ""}</div>
+        <div><span>Région</span>${esc(t.region)}</div>
+        ${t.error ? `<div><span>Erreur AWS</span>${esc(t.error)}</div>` : ""}
+        <div><span>Règles déclenchées</span>${t.why.map(esc).join("<br>")}</div>
+        <div><span>MITRE ATT&amp;CK</span>${esc(t.mitre || "—")}</div>
+        <div><span>Score de la clé</span>${esc(t.score)}</div>
+        <div><span>Reçu par</span>${esc(t.source || "—")}${t.detect_s != null && t.detect_s <= 3600 ? `, détecté en ${t.detect_s} s` : ""}</div>
+      </div>
+      ${i.key ? `<p style="margin:14px 0 0"><a href="#cle/${encodeURIComponent(i.key)}">Fiche technique complète de la clé</a></p>` : ""}
+    </details>`;
 }
 
-function route(){ const h = location.hash.slice(1); if (h.startsWith("cle-")) return ["cle", h.slice(4)]; return [TABS.some(t=>t[0]===h) ? h : "vue", null]; }
+/* ---------- 3. Inventaire ---------- */
+const nameLink = (u, n) => { const k = keyOfUser(u); return k ? `<a href="#cle/${encodeURIComponent(k)}" style="color:inherit"><b>${esc(n)}</b></a>` : `<b>${esc(n)}</b>`; };
+function pInventaire(){
+  const I = S.inventory;
+  const statusTone = s => ({ACTIVE:"ok",NOTICE:"warn",LEAVE:"warn",TERMINATED:"muted"})[s] || "muted";
+  const people = I.people.map(p => `<tr><td>${nameLink(p.user, p.name)}<div class="small mono">${esc(p.user)}</div></td><td>${esc(p.service)}</td>
+      <td>${tone(statusTone(p.status), p.status_label + (p.end_date && p.status !== "ACTIVE" ? (p.status === "TERMINATED" ? " le " : " jusqu'au ") + dfr(p.end_date) : ""))}</td>
+      <td>${p.last ? when(p.last) : "Aucune"}</td><td>${tone(p.tone, p.state)}</td></tr>`).join("");
+  const apps = I.applications.map(a => `<tr><td>${nameLink(a.user, a.name)} ${a.critical ? tone("app", "Critique") : ""}<div class="small mono">${esc(a.user)}</div></td>
+      <td>${esc(a.description || "—")}</td><td>${esc(a.owner || "—")}</td><td>${a.allowed_ips.length} adresse(s)</td><td>${tone(a.tone, a.state)}</td></tr>`).join("");
+  const tools = I.tools.map(t => `<tr><td>${nameLink(t.user, t.name)}<div class="small mono">${esc(t.user)}</div></td><td>${esc(t.mission)}</td><td>Protégé</td><td>${tone(t.tone, t.state)}</td></tr>`).join("");
+  const sec = (title, n, rule, head, rows, empty) => `<section class="card"><div class="hd"><h2>${title} <span style="color:var(--mut);font-weight:500">· ${n}</span></h2><span class="small">${rule}</span></div>
+      <div class="scroll"><table class="t"><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${head.length}" class="empty">${empty}</td></tr>`}</tbody></table></div></section>`;
+  return `<div><h1>Personnes et applications</h1><p class="sub">Qui possède une clé d'accès AWS, et ce que KeyGuard fait en cas d'alerte pour chacun. <a href="#parametres">Ajouter ou modifier</a></p></div>
+    ${I.unknown.length ? `<div class="banner b-info" style="display:block;padding:12px 18px"><b>Non répertoriées :</b> ${I.unknown.map(u => `<code>${esc(u)}</code>`).join(", ")}. Ajoutez-les dans <a href="#parametres">Paramètres</a> comme personne ou comme application.</div>` : ""}
+    ${sec("Personnes", I.people.length, "En cas d'alerte critique : <b>accès coupé</b>, réversible", ["Nom","Service","Statut","Dernière activité","État"], people, "Aucune personne. Importez vos employés dans Paramètres.")}
+    ${sec("Applications", I.applications.length, "En cas d'alerte critique : <b>confinée</b>, le service continue", ["Application","À quoi elle sert","Responsable","Autorisée depuis","État"], apps, "Aucune application déclarée.")}
+    ${sec("Outils internes", I.tools.length, "Jamais coupés : <b>protégés</b>, surveillés quand même", ["Outil","Sa mission","Protection","Comportement"], tools, "")}`;
+}
+
+/* ---------- Fiche technique d'une clé ---------- */
+const chips = a => (a && a.length) ? `<div class="chips">${a.map(([k, v]) => `<span>${esc(k)}<b>${esc(v)}</b></span>`).join("")}</div>` : '<span class="small">aucun</span>';
+function pCle(key){
+  const k = S.keys.find(x => x.key === key);
+  if (!k) return `<a href="#inventaire">← Retour</a><div class="card">Clé introuvable.</div>`;
+  const imp = [["Espaces de stockage touchés", chips(k.buckets)], ["Machines lancées", chips(k.instances)],
+    ["Clés créées", k.keys_created.length ? k.keys_created.map(c => `<code>${esc(c.key)}</code> pour ${esc(c.for)}`).join("<br>") : '<span class="small">aucune</span>'],
+    ["Utilisateurs créés", k.users_created.length ? esc(k.users_created.join(", ")) : '<span class="small">aucun</span>'],
+    ["Droits modifiés", k.policies_changed.length ? esc(k.policies_changed.join(", ")) : '<span class="small">aucun</span>']];
+  const rights = k.rights.error ? `<span class="small">${esc(k.rights.error)}</span>` : `Politiques attachées : ${esc((k.rights.attached || []).join(", ") || "aucune")}<br>Politiques intégrées : ${esc((k.rights.inline || []).join(", ") || "aucune")}`;
+  return `<a href="#inventaire" style="text-decoration:none">← Personnes et applications</a>
+    <div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">${lvl(k.level)}${tone(k.quarantined ? "bad" : "muted", k.state)}${k.protected ? tone("muted","Protégée") : ""}${k.critical_app ? tone("app","Application critique") : ""}</div>
+    <h1>${esc(k.name || k.user)} <span class="mono" style="font-weight:500;color:var(--mut)">${esc(k.key)}</span></h1><p class="sub">Fiche technique : où, comment et avec quel impact cette clé a été utilisée.</p></div>
+    <div class="g2">
+      <section class="card"><h2>Où</h2><div class="kv"><div><span>Pays</span>${chips(k.countries)}</div><div><span>Adresses IP</span>${chips(k.ips)}</div><div><span>Régions AWS</span>${chips(k.regions)}</div><div><span>Période</span>${when(k.first)} → ${when(k.last)}</div></div></section>
+      <section class="card"><h2>Comment</h2><div class="small" style="margin-bottom:8px">${k.count} actions · ${k.writes} écriture(s) · ${k.errors} refusée(s)</div><div class="kv"><div><span>Services</span>${chips(k.services)}</div><div><span>Actions</span>${chips(k.actions)}</div></div></section>
+    </div>
+    <section class="card"><h2>Impact</h2><div class="kv">${imp.map(([l, v]) => `<div><span>${l}</span>${v}</div>`).join("")}<div><span>Droits de la clé</span>${rights}</div></div></section>
+    <section class="card"><h2>Chronologie <span class="small">40 dernières actions</span></h2><div class="scroll"><table class="t"><thead><tr><th scope="col">Quand</th><th scope="col">Action</th><th scope="col">Service</th><th scope="col">IP</th><th scope="col">Résultat</th></tr></thead><tbody>
+      ${k.timeline.map(e => `<tr><td>${when(e.t)}</td><td class="mono">${esc(e.a)}</td><td>${esc(e.s)}</td><td class="mono">${esc(e.ip)}</td><td>${e.e ? tone("bad", "Refusée") : tone("ok", "Réussie")}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+
+/* ---------- 4. Protections ---------- */
+function modeSeg(){
+  const dis = LIVE ? "" : " disabled";
+  return `<div class="seg" role="group" aria-label="Mode de réponse"><button type="button" data-act="mode" data-mode="simulation" class="${S.dry_run ? "on" : ""}" aria-pressed="${S.dry_run}"${dis}>Simulation</button><button type="button" data-act="mode" data-mode="automatique" class="${S.dry_run ? "" : "on"}" aria-pressed="${!S.dry_run}"${dis}>Automatique</button></div>`;
+}
+function pProtections(){
+  const P = S.protections, pct = Math.min(100, Math.round(100 * P.breaker_used / Math.max(1, P.breaker_max)));
+  const access = P.access_mode === "roles" ? "Accès par rôle temporaire, renouvelé toutes les heures · aucune clé stockée"
+    : P.access_mode === "legacy" ? "Ancien mode : profils locaux. Connectez le compte par rôle pour supprimer les clés" : P.access_mode === "disconnected" ? "Compte déconnecté : aucun accès" : "Aucun compte connecté";
+  const card = (title, text, live, ok = true) => `<div class="card pc"><span class="pill ${ok ? "t-ok" : "t-warn"}" style="align-self:flex-start">${ok ? "Active" : "À vérifier"}</span><h2 style="margin:0">${title}</h2><p class="small" style="margin:0;line-height:1.5">${text}</p><div class="live">${live}</div></div>`;
+  return `<div><h1>Protections</h1><p class="sub">Ce qui empêche KeyGuard de faire une erreur grave, et leur état en ce moment.</p></div>
+    <div class="g3">
+      ${card("Rien n'est supprimé sans vous", "KeyGuard désactive une clé, il ne la supprime jamais. Un clic rétablit tout.", `${P.restored_month} accès rétabli(s) ce mois · ${P.auto_deleted} suppression automatique`)}
+      ${card("Frein d'urgence", `Au-delà de ${P.breaker_max} coupures en ${P.breaker_window} minutes, KeyGuard s'arrête et vous laisse décider.`, `${P.breaker_used} coupure(s) sur ${P.breaker_max} dans les ${P.breaker_window} dernières minutes<div class="bar"><i style="width:${pct}%"></i></div>`, P.breaker_used < P.breaker_max)}
+      ${card("Les applications ne sont jamais coupées", "Une application critique est confinée : elle continue depuis son serveur, et elle est bloquée partout ailleurs.", `${P.critical_apps} application(s) critique(s) déclarée(s)`)}
+      ${card("KeyGuard ne se coupe pas lui-même", "Ses propres identités sont protégées. S'il fait autre chose que sa mission, une alerte est levée.", `${P.tools} outil(s) protégé(s) · ${P.tools_off_profile ? P.tools_off_profile + " comportement(s) inhabituel(s)" : "comportement habituel"}`, !P.tools_off_profile)}
+      ${card("Une seule réponse par incident", "Si une personne est déjà coupée, ses nouvelles tentatives sont notées, sans nouvelle action.", `${P.skipped_month} tentative(s) notée(s) après coupure ce mois`)}
+      ${card("Accès limité, sans mot de passe", "KeyGuard entre dans votre compte par un rôle que vous avez créé. Il peut lire et couper un accès, rien d'autre.", access, P.access_mode === "roles")}
+    </div>
+    <section class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px"><div style="flex:1 1 420px"><h2 style="margin-bottom:4px">Mode de réponse</h2><p class="small" style="margin:0">En simulation, KeyGuard vous dit ce qu'il aurait fait, sans rien couper. Idéal pour démarrer.</p></div>${modeSeg()}</section>
+    <p class="small" style="margin:0">Chaque action est inscrite deux fois : dans le journal de KeyGuard (pourquoi) et dans le journal d'AWS, CloudTrail (ce qui s'est réellement passé).</p>`;
+}
+
+/* ---------- 5. Paramètres ---------- */
+function connectionBlock(){
+  const c = S.connection, m = S.access_mode, dis = LIVE ? "" : " disabled";
+  if (m === "roles") return `<section class="card"><h2>Compte AWS</h2>
+    <div class="banner b-ok" style="padding:14px 18px"><div style="flex:1 1 300px"><b>Compte ${esc(c.account_id)} connecté</b> ${c.connected_at ? "depuis " + when(c.connected_at) : ""}. KeyGuard y entre avec des rôles temporaires, sans aucune clé.</div></div>
+    <div class="kv" style="margin-top:14px"><div><span>Rôle de lecture</span><code>${esc(c.read_role_arn)}</code></div><div><span>Rôle de réponse</span><code>${esc(c.responder_role_arn)}</code></div><div><span>Code de connexion</span><code>${esc(c.external_id)}</code></div></div>
+    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px;align-items:center">
+      <div style="flex:1 1 360px"><b>Arrêter la surveillance</b><div class="small">Vous changez d'outil, migrez de compte ou ne voulez plus être surveillé : KeyGuard cesse tout accès.</div></div>
+      <button class="btn danger" data-act="disconnect"${dis}>Déconnecter le compte…</button></div></section>`;
+  const tpl = S.quick_link ? `<a class="btn dark" href="${esc(S.quick_link)}" target="_blank" rel="noopener">Lancer dans AWS ↗</a>`
+    : `<a class="btn dark" href="/modele/keyguard-connexion.yaml" download>Télécharger le modèle CloudFormation</a>
+       <p class="small" style="margin:10px 0 0;line-height:1.6">Dans votre console AWS : <b>CloudFormation → Créer une pile → Charger un fichier de modèle</b>, choisissez ce fichier, puis indiquez <b>EditeurAccountId = ${esc(S.editor_account || "le numéro du compte éditeur")}</b> et <b>ExternalId = ${esc(c.external_id)}</b>. Cochez la confirmation IAM, puis « Créer la pile ».</p>`;
+  const prev = m === "disconnected" ? `<div class="banner b-off" style="padding:12px 18px;display:block">Le compte ${esc(c.previous_account_id || "")} a été déconnecté ${when(c.disconnected_at)}${c.erased ? ", et ses données effacées" : ""}. Un nouveau code de connexion a été créé ; l'ancien ne fonctionne plus.</div>` : "";
+  const legacy = m === "legacy" ? `<div class="banner b-info" style="padding:12px 18px;display:block"><b>Actuellement :</b> connexion par profils locaux (clés de keyguard-reader et keyguard-responder sur ce poste). Connectez le compte par rôle pour ne plus dépendre de clés.</div>` : "";
+  return `<section class="card" style="display:flex;flex-direction:column;gap:16px"><div><h2 style="margin-bottom:4px">Connecter un compte AWS</h2><p class="small" style="margin:0">Trois étapes, environ 5 minutes. Vous gardez le contrôle : supprimer la pile dans AWS déconnecte KeyGuard.</p></div>
+    ${prev}${legacy}
+    <div class="banner b-info" style="padding:12px 18px;display:block"><b>KeyGuard ne vous demandera jamais</b> votre mot de passe AWS ni une clé d'accès.</div>
+    <div class="step"><div class="num" aria-hidden="true">1</div><div style="flex:1"><b>Votre code de connexion</b><div class="small" style="margin:2px 0 8px">Il est unique. Il empêche quiconque d'autre d'utiliser vos rôles.</div><code style="font-size:15px;background:#F1F5F9;border:1px solid var(--line);border-radius:6px;padding:6px 12px">${esc(c.external_id)}</code></div></div>
+    <div class="step"><div class="num" aria-hidden="true">2</div><div style="flex:1"><b>Créer l'accès dans votre compte AWS</b><div class="small" style="margin:2px 0 10px">Cela crée deux rôles : un pour lire, un pour couper un accès. Rien d'autre.</div>${tpl}</div></div>
+    <div class="step"><div class="num" aria-hidden="true">3</div><div style="flex:1"><b>Vérifier la connexion</b><div class="small" style="margin:2px 0 10px">Copiez les deux adresses de l'onglet « Sorties » de la pile, puis vérifiez.</div>
+      <div class="form"><div><label for="arnR">Rôle de lecture (ReadRoleArn)</label><input id="arnR" type="text" placeholder="arn:aws:iam::123456789012:role/KeyGuardReadRole"></div>
+      <div><label for="arnW">Rôle de réponse (ResponderRoleArn)</label><input id="arnW" type="text" placeholder="arn:aws:iam::123456789012:role/KeyGuardResponderRole"></div>
+      <div><button class="btn pri" data-act="connect"${dis}>Vérifier</button></div></div></div></div></section>`;
+}
+function pParametres(){
+  const I = S.inventory, dis = LIVE ? "" : " disabled";
+  const roles = S.roles.map(r => `<option value="${esc(r.code)}">${esc(r.label)}</option>`).join("");
+  const people = I.people.map(p => `<tr><td><b>${esc(p.name)}</b><div class="small mono">${esc(p.user)}</div></td><td>${esc(p.service)}</td><td>${esc(p.status_label)}${p.end_date ? " · " + esc(dfr(p.end_date)) : ""}</td>
+      <td style="text-align:right;white-space:nowrap">${LIVE ? `<button class="btn sm" data-act="editp" data-user="${esc(p.user)}">Modifier</button> <button class="btn sm danger" data-act="del" data-user="${esc(p.user)}">Retirer</button>` : ""}</td></tr>`).join("");
+  const apps = I.applications.map(a => `<tr><td><b>${esc(a.name)}</b> ${a.critical ? tone("app","Critique") : ""}<div class="small mono">${esc(a.user)}</div></td><td>${esc(a.owner || "—")}</td><td class="mono">${esc(a.allowed_ips.join(", ") || "—")}</td>
+      <td style="text-align:right;white-space:nowrap">${LIVE ? `<button class="btn sm" data-act="edita" data-user="${esc(a.user)}">Modifier</button> <button class="btn sm danger" data-act="del" data-user="${esc(a.user)}">Retirer</button>` : ""}</td></tr>`).join("");
+  return `<div><h1>Paramètres</h1><p class="sub">Le compte surveillé, les personnes, les applications et le mode de réponse : tout se règle ici, sans fichier à modifier.</p></div>
+    ${connectionBlock()}
+    <section class="card"><div class="hd"><h2>Personnes <span style="color:var(--mut);font-weight:500">· ${I.people.length}</span></h2>
+      <span><input id="csv" type="file" accept=".csv,text/csv" style="display:none"><button class="btn sm" data-act="import"${dis}>Importer un CSV</button></span></div>
+      <p class="small" style="margin:0 0 12px">CSV avec en-tête : <code>iam_user,name,role,status,end_date</code> (role = ${S.roles.map(r => esc(r.code)).join(", ")} ; status = ACTIVE, NOTICE, LEAVE, TERMINATED).</p>
+      <div class="scroll"><table class="t"><thead><tr><th scope="col">Nom</th><th scope="col">Service</th><th scope="col">Statut</th><th scope="col"><span class="small">Actions</span></th></tr></thead><tbody>${people || '<tr><td colspan="4" class="empty">Aucune personne.</td></tr>'}</tbody></table></div>
+      <h2 style="margin-top:18px">Ajouter ou modifier une personne</h2>
+      <div class="form"><div><label for="pU">Utilisateur IAM</label><input id="pU" type="text" placeholder="karim.dev"></div><div><label for="pN">Nom affiché</label><input id="pN" type="text" placeholder="Karim"></div>
+        <div><label for="pR">Service</label><select id="pR">${roles}</select></div>
+        <div><label for="pS">Statut</label><select id="pS"><option value="ACTIVE">Actif</option><option value="NOTICE">En préavis</option><option value="LEAVE">En congé</option><option value="TERMINATED">Parti</option></select></div>
+        <div><label for="pE">Date de fin (si préavis ou départ)</label><input id="pE" type="date"></div><div><button class="btn pri" data-act="savep"${dis}>Enregistrer</button></div></div></section>
+    <section class="card"><div class="hd"><h2>Applications <span style="color:var(--mut);font-weight:500">· ${I.applications.length}</span></h2></div>
+      <div class="scroll"><table class="t"><thead><tr><th scope="col">Application</th><th scope="col">Responsable</th><th scope="col">Adresses autorisées</th><th scope="col"><span class="small">Actions</span></th></tr></thead><tbody>${apps || '<tr><td colspan="4" class="empty">Aucune application.</td></tr>'}</tbody></table></div>
+      <h2 style="margin-top:18px">Ajouter ou modifier une application</h2>
+      <div class="form"><div><label for="aU">Utilisateur IAM</label><input id="aU" type="text" placeholder="app.facturation"></div><div><label for="aN">Nom</label><input id="aN" type="text" placeholder="Facturation"></div>
+        <div><label for="aD">À quoi elle sert</label><input id="aD" type="text" placeholder="Exporte les factures"></div><div><label for="aO">Responsable</label><input id="aO" type="text" placeholder="Équipe Finance"></div>
+        <div><label for="aI">Adresses autorisées (IP du serveur)</label><input id="aI" type="text" placeholder="196.117.158.50"></div>
+        <div><label style="display:flex;gap:8px;align-items:center;min-height:44px;font-weight:500"><input id="aC" type="checkbox" checked> Critique : confiner au lieu de couper</label></div>
+        <div><button class="btn pri" data-act="savea"${dis}>Enregistrer</button></div></div></section>
+    <section class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px"><div style="flex:1 1 420px"><h2 style="margin-bottom:4px">Mode de réponse</h2><p class="small" style="margin:0">Simulation pour démarrer, Automatique quand vous avez confiance.</p></div>${modeSeg()}</section>`;
+}
+
+/* ---------- Journal ---------- */
+function pJournal(){
+  return `<div><h1>Journal</h1><p class="sub">Toutes les décisions, automatiques ou manuelles. Le même historique existe côté AWS, dans CloudTrail.</p></div>
+    <section class="card"><div class="scroll"><table class="t"><thead><tr><th scope="col">Quand</th><th scope="col">Qui est concerné</th><th scope="col">Action</th><th scope="col">Déclenchée par</th><th scope="col">Résultat</th></tr></thead><tbody>
+    ${S.actions.map(x => `<tr><td>${when(x.at)}</td><td><b>${esc(x.user)}</b></td><td>${esc(ACT_FR[x.action] || x.action)}</td><td>${x.alert ? `<a href="#incidents">Incident #${esc(x.alert)}</a>` : "Décision manuelle"}</td><td>${x.status === "SUCCESS" ? tone("ok","Réussie") : `<span class="small">${esc(x.status)}</span>`}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">Aucune action.</td></tr>'}
+    </tbody></table></div></section>`;
+}
+
+/* ---------- rendu, actions ---------- */
 function render(){
-  const [r, k] = route(), key = k && keyOf(k);
-  chrome(r);
-  const titles = {vue:["Vue d'ensemble","Synthèse du risque et file des clés à traiter"],cles:["Clés d'accès","Une ligne par clé longue durée observée dans CloudTrail"],alertes:["Alertes","Toutes les alertes MODERE et plus, avec la raison du niveau"],journal:["Journal des actions","Révocations, restaurations et décisions du disjoncteur"]};
-  if (r === "cle") { $("title").textContent = "Fiche de la clé"; $("sub").textContent = key ? `${key.user} · ${key.count} actions observées` : "Clé introuvable"; $("view").innerHTML = key ? keyTab(key) : '<div class="card empty">Clé introuvable.</div>'; return; }
-  $("title").textContent = titles[r][0]; $("sub").textContent = titles[r][1];
-  $("view").innerHTML = r === "vue" ? overview() : r === "cles" ? keysTab() : r === "alertes" ? alertsTab() : journalTab();
-  if (r === "cles") { fillKeys(); $("q").oninput = fillKeys; $("lvf").onchange = fillKeys; }
-  if (r === "alertes") { fillAlerts(); $("alf").onchange = fillAlerts; }
+  nav();
+  const {p, arg} = route();
+  const pages = {situation: pSituation, incidents: pIncidents, incident: () => pIncident(arg), inventaire: pInventaire,
+                 cle: () => pCle(arg), protections: pProtections, parametres: pParametres, journal: pJournal};
+  $("main").innerHTML = (pages[p] || pSituation)();
+  document.title = "KeyGuard · " + ({situation:"Situation",incidents:"Incidents",incident:"Incident",inventaire:"Personnes et applications",cle:"Fiche technique",protections:"Protections",parametres:"Paramètres",journal:"Journal"}[p] || "Situation");
 }
-
-function toast(msg){ const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(()=>t.style.display="none", 5000); }
-function modal(html, onOk, okLabel, danger){
-  $("mbox").innerHTML = html + `<div class="mact"><button class="btn" id="mno">Annuler</button><button class="btn ${danger?"danger":"pri"}" id="mok">${okLabel}</button></div>`;
-  $("modal").classList.add("open"); $("mno").focus();
-  $("mno").onclick = () => $("modal").classList.remove("open");
-  $("mok").onclick = async () => { $("mok").disabled = true; await onOk(); $("modal").classList.remove("open"); };
-}
+function toast(msg, ok = true){ const t = $("toast"); t.textContent = msg; t.style.background = ok ? "#0F172A" : "#991B1B"; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 7000); }
 async function api(path, body){
   const r = await fetch(path, {method: body ? "POST" : "GET", headers: {"Content-Type":"application/json","X-KeyGuard-Token":TOKEN}, body: body ? JSON.stringify(body) : undefined});
-  const j = await r.json().catch(() => ({ok:false, message:"réponse illisible"}));
-  if (!r.ok && j.ok === undefined) j.ok = false;
-  return j;
+  try { return await r.json(); } catch(e) { return {ok:false, message:"Réponse illisible du serveur"}; }
 }
 async function reload(){ const j = await api("/api/state"); if (j.keys) { S = j; render(); } }
+async function run(path, body, after){ const j = await api(path, body); toast(j.message || (j.ok ? "Fait." : "Échec."), j.ok); if (j.ok && after) after(); await reload(); return j; }
 
-document.addEventListener("click", e => {
-  const go = e.target.closest("[data-go]"), act = e.target.closest("[data-act]"), tab = e.target.closest("[data-tab]"), sub = e.target.closest("[data-sub]");
-  if (act) { e.stopPropagation(); const k = keyOf(act.dataset.key); if (!k) return;
-    const sim = S.dry_run ? '<p class="mut">Mode simulation : rien ne sera modifié dans AWS.</p>' : "";
-    if (act.dataset.act === "revoke") modal(`<h3>Révoquer la clé ${esc(k.key)} ?</h3><p>Utilisateur <b>${esc(k.user)}</b>, niveau ${badge(k.level)}.</p><ul><li>toutes ses clés actives passent en <b>Inactive</b> (y compris une éventuelle clé de persistance)</li><li>la politique <b>Quarantine-DenyAll</b> est attachée à l'utilisateur</li><li>réversible : bouton Restaurer</li></ul>${k.critical_app?'<div class="banner warn" style="margin:0">Application critique : la révocation coupera le service. Le confinement est recommandé.</div>':""}${sim}`,
-      async () => { const j = await api("/api/revoke", {key:k.key}); toast(j.message || (j.ok?"Révocation effectuée":"Échec")); await reload(); }, "Révoquer", true);
-    else if (act.dataset.act === "contain") modal(`<h3>Confiner la clé ${esc(k.key)} ?</h3><p>${esc(k.critical_app ? k.critical_app.application : k.user)}</p><ul><li>la clé <b>reste active</b> : l'application continue depuis ses serveurs</li><li>actions dangereuses interdites (IAM, création de clés, suppression de données, arrêt des journaux…)</li><li>toute requête hors des IP autorisées est refusée</li><li>réversible : bouton Restaurer</li></ul>${sim}`,
-      async () => { const j = await api("/api/contain", {key:k.key}); toast(j.message || (j.ok?"Confinement appliqué":"Échec")); await reload(); }, "Confiner", false);
-    else if (act.dataset.act === "confirm") modal(`<h3>Confirmer la compromission de ${esc(k.user)} ?</h3><div class="banner warn" style="margin:0 0 8px">Action <b>irréversible</b> : les clés de l'utilisateur sont <b>supprimées définitivement</b>, y compris celle créée par l'attaquant.</div><ul><li>la quarantaine reste en place jusqu'à l'émission d'une nouvelle clé par un administrateur</li>${k.critical_app?`<li>application critique : appliquer le runbook de rotation (${esc(k.critical_app.runbook||"")})</li>`:""}</ul><label>Pour confirmer, retapez l'identifiant de la clé <b class="mono">${esc(k.key)}</b> :<input id="cfm" autocomplete="off"></label>${sim}`,
-      async () => { const j = await api("/api/confirm", {key:k.key, confirm:($("cfm").value||"").trim()}); toast(j.message || (j.ok?"Compromission confirmée":"Échec")); await reload(); }, "Supprimer définitivement", true);
-    else modal(`<h3>Restaurer ${esc(k.user)} ?</h3><p>À utiliser après revue, si l'alerte était un faux positif.</p><ul>${k.response==="CONTAINED"?"<li>la politique de confinement est retirée : l'application retrouve tous ses droits</li>":"<li>la politique Quarantine-DenyAll est retirée</li><li>les clés actives avant la révocation sont réactivées</li><li>une clé créée pendant l'attaque reste inactive</li>"}</ul>`,
-      async () => { const j = await api("/api/restore", {user:k.user}); toast(j.message || (j.ok?"Restauration effectuée":"Échec")); await reload(); }, "Restaurer", false);
-    return; }
-  if (sub) { subtab = sub.dataset.sub; render(); return; }
-  if (tab) { location.hash = tab.dataset.tab; return; }
-  if (go) { subtab = "vue"; location.hash = "cle-" + go.dataset.go; return; }
-  if (e.target.id === "refresh") { reload().then(() => toast("Données actualisées")); return; }
-  if (e.target.id === "scan") { e.target.disabled = true; e.target.textContent = "Analyse en cours…";
-    api("/api/scan", {}).then(async j => { toast(j.message || "Analyse terminée"); await reload(); }); }
-});
-document.addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("open"); });
-addEventListener("hashchange", render);
-render();
-if (LIVE) reload();
+function modal(html){ $("mbox").innerHTML = html; $("modal").style.display = "flex"; const f = $("mbox").querySelector("input,button"); if (f) f.focus(); }
+function closeModal(){ $("modal").style.display = "none"; }
+function askConfirmKey(key){
+  modal(`<h2 style="margin:0">Supprimer la clé définitivement ?</h2><p style="margin:0;line-height:1.5">La clé <code>${esc(key)}</code> sera supprimée. <b>C'est irréversible</b> : l'application ou la personne devra recevoir une nouvelle clé d'un administrateur.</p>
+    <label for="mk">Pour confirmer, retapez l'identifiant de la clé</label><input id="mk" type="text" autocomplete="off">
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" data-act="close">Annuler</button><button class="btn danger" data-act="doconfirm" data-key="${esc(key)}">Supprimer définitivement</button></div>`);
 }
-</script></body></html>
+function askDisconnect(){
+  const c = S.connection, active = S.keys.filter(k => k.quarantined);
+  modal(`<h2 style="margin:0">Déconnecter le compte ${esc(c.account_id)} ?</h2>
+    <ul style="margin:0;padding-left:20px;line-height:1.6"><li>KeyGuard arrête immédiatement de lire votre compte et n'y fera plus aucune action.</li>
+    <li>Les accès déjà coupés ou confinés <b>restent tels quels</b> dans AWS.${active.length ? ` En ce moment : ${active.map(k => esc(k.name || k.user)).join(", ")}. Rétablissez-les avant si besoin.` : ""}</li>
+    <li>Dernière étape, chez vous : supprimez la pile <b>KeyGuard-Connexion</b> dans CloudFormation pour retirer les rôles de votre compte.</li></ul>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="mErase" type="checkbox"> Effacer aussi toutes les données collectées (événements, incidents, personnes, applications)</label>
+    <label for="mAcc">Pour confirmer, retapez le numéro du compte</label><input id="mAcc" type="text" autocomplete="off" placeholder="${esc(c.account_id)}">
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" data-act="close">Annuler</button><button class="btn danger" data-act="dodisconnect">Déconnecter</button></div>`);
+}
+const val = id => ($(id) || {}).value || "";
+function fillPerson(u){ const p = S.inventory.people.find(x => x.user === u); if (!p) return; $("pU").value = p.user; $("pN").value = p.name; $("pR").value = p.role; $("pS").value = p.status; $("pE").value = p.end_date || ""; $("pU").scrollIntoView({block:"center"}); }
+function fillApp(u){ const a = S.inventory.applications.find(x => x.user === u); if (!a) return; $("aU").value = a.user; $("aN").value = a.name; $("aD").value = a.description || ""; $("aO").value = a.owner || ""; $("aI").value = a.allowed_ips.join(", "); $("aC").checked = a.critical; $("aU").scrollIntoView({block:"center"}); }
+
+document.addEventListener("click", async e => {
+  const f = e.target.closest("[data-filter]"); if (f) { incFilter = f.dataset.filter; render(); return; }
+  const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
+  const d = b.dataset, a = d.act;
+  if (a === "close") return closeModal();
+  if (!LIVE) return;
+  if (a === "restore") return run("/api/restore", {user: d.user});
+  if (a === "ack") return run("/api/acknowledge", {user: d.user, alert: Number(d.alert)});
+  if (a === "revoke") return run("/api/revoke", {key: d.key});
+  if (a === "contain") return run("/api/contain", {key: d.key});
+  if (a === "confirm") return askConfirmKey(d.key);
+  if (a === "doconfirm") { const j = await api("/api/confirm", {key: d.key, confirm: val("mk").trim()}); toast(j.message, j.ok); if (j.ok) { closeModal(); reload(); } return; }
+  if (a === "mode") return run("/api/mode", {mode: d.mode});
+  if (a === "connect") return run("/api/connect", {read_role_arn: val("arnR").trim(), responder_role_arn: val("arnW").trim()});
+  if (a === "disconnect") return askDisconnect();
+  if (a === "dodisconnect") { const j = await api("/api/disconnect", {confirm: val("mAcc").trim(), erase: $("mErase").checked}); toast(j.message, j.ok); if (j.ok) { closeModal(); reload(); } return; }
+  if (a === "savep") return run("/api/people/save", {user: val("pU").trim(), name: val("pN"), role: val("pR"), status: val("pS"), end_date: val("pE")});
+  if (a === "savea") return run("/api/apps/save", {user: val("aU").trim(), name: val("aN"), description: val("aD"), owner: val("aO"), allowed_ips: val("aI"), critical: $("aC").checked});
+  if (a === "editp") return fillPerson(d.user);
+  if (a === "edita") return fillApp(d.user);
+  if (a === "del") { if (confirm(`Retirer ${d.user} de l'inventaire ? Sa clé reste surveillée, mais comme identité non répertoriée.`)) run("/api/identity/delete", {user: d.user}); return; }
+  if (a === "import") return $("csv").click();
+});
+document.addEventListener("change", async e => {
+  if (e.target.id !== "csv" || !e.target.files[0]) return;
+  const text = await e.target.files[0].text();
+  run("/api/people/import", {csv: text});
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("modal").style.display === "flex") closeModal(); });
+$("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
+render();
+if (LIVE) setInterval(() => { if ($("modal").style.display !== "flex" && !document.activeElement.matches("input,select,textarea")) reload(); }, 20000);
+}
+</script>
+</body>
+</html>
